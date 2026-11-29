@@ -9,7 +9,7 @@ description = "Menpo's Jupyter widgets for fancy visualization"
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE.txt", "AUTHORS.txt"]
-authors = [{ name = "The Menpo Development Team", email = "hello@menpo.org" }]
+authors = [{ name = "The Menpo Development Team" }]
 requires-python = ">=3.10"
 dependencies = [
     "menpo>=0.12.1",  # 0.12.1 fixes the colour maps and subplot grids with Matplotlib >= 3.9
@@ -24,7 +24,7 @@ menpofit = ["menpofit>=0.8"]  # menpowidgets.menpofitwidgets (AAM, SDM, CLM... v
 menpo3d = ["menpo3d[viz_notebook]>=0.10"]
 
 [project.urls]
-Homepage = "https://www.menpo.org"
+Homepage = "https://menpo.github.io"
 Source = "https://github.com/menpo/menpowidgets"
 Documentation = "https://menpowidgets.readthedocs.io/en/stable/"
 
