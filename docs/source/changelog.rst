@@ -5,6 +5,23 @@ Changelog
 
 For releases before 0.5.0 see the `GitHub releases <https://github.com/menpo/menpowidgets/releases>`_.
 
+0.6.1 (unreleased)
+------------------
+
+menpo 0.13 removes ``n_active_components`` from its PCA models (to use fewer
+components a model is trimmed, ``trim_components(n)``). The widgets read it in 17 places,
+to size their sliders and to show it. They now use the number of weights that the model's
+``instance()`` takes, in every version of menpo: the number of active components while
+menpo has them, ``n_components`` once they are gone (for menpofit's PDMs, that of their
+``.model``). The info text says "components in use" instead of "active components".
+This release works with menpo 0.12.1 and with menpo 0.13 (`#46`_).
+
+Github Pull Requests
+....................
+- `#46`_ Read the number of components a model uses, not n_active_components (@patricksnape)
+
+.. _#46: https://github.com/menpo/menpowidgets/pull/46
+
 0.6.0 (2026/11/21)
 ------------------
 
