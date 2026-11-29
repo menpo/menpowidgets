@@ -13,12 +13,12 @@ and results demonstration as simple as possible.
 
 .. raw:: html
 
-   <big><b><a href="http://www.menpo.org/installation/">Installation <i class="fa fa-external-link"></i></a></b></big><br>
-   Please refer to our detailed <a href="http://www.menpo.org/installation/">installation instructions</a> in <tt><a href="http://www.menpo.org/">menpo.org</a></tt>.
+   <big><b><a href="https://menpo.github.io/installation/">Installation <i class="fa fa-external-link"></i></a></b></big><br>
+   Please refer to our detailed <a href="https://menpo.github.io/installation/">installation instructions</a> in <tt><a href="https://menpo.github.io/">menpo.github.io</a></tt>.
    <br>
    <br>
-   <big><b><a href="http://www.menpo.org/menpowidgets/">User Guide <i class="fa fa-external-link"></i></a></b></big><br>
-   To get started, check out the <a href="http://www.menpo.org/menpowidgets/">user guide</a> in <code><a href="http://www.menpo.org/">menpo.org</a></code> for an explanation of some of the core concepts within MenpoWidgets.
+   <big><b><a href="https://menpo.github.io/menpowidgets/">User Guide <i class="fa fa-external-link"></i></a></b></big><br>
+   To get started, check out the <a href="https://menpo.github.io/menpowidgets/">user guide</a> in <code><a href="https://menpo.github.io/">menpo.github.io</a></code> for an explanation of some of the core concepts within MenpoWidgets.
    <br>
    <br>
 

@@ -11,8 +11,8 @@ menpowidgets - Jupyter widgets for fancy visualization
 
 What is MenpoWidgets?
 ---------------------
-MenpoWidgets is the [Menpo Project](http://www.menpo.org/)'s Python package for fancy visualization within the Jupyter notebook using interactive widgets.
-In the [Menpo Project](http://www.menpo.org/) we take an opinionated stance that visualization is a key part of generating research. Therefore, we have tried
+MenpoWidgets is the [Menpo Project](https://menpo.github.io/)'s Python package for fancy visualization within the Jupyter notebook using interactive widgets.
+In the [Menpo Project](https://menpo.github.io/) we take an opinionated stance that visualization is a key part of generating research. Therefore, we have tried
 to make the mental overhead of visualizing objects as low as possible. MenpoWidgets makes tasks like data exploration, model observation
 and results demonstration as simple as possible.
 
