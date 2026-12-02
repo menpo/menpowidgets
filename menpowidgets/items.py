@@ -1,12 +1,18 @@
+from __future__ import annotations
+
 from collections.abc import Sized
+from typing import Any, TYPE_CHECKING
 
 from menpo.image import Image
 from menpo.landmark import LandmarkManager
 from menpo.shape import PointCloud, TriMesh
 from menpo.model import PCAModel
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
-def view_widget(items, **kwargs):
+
+def view_widget(items: Any, **kwargs: Any) -> Any:
     r"""
     Convenience function that visualizes the provided items with a suitable
     widget. The supported items are:
@@ -50,14 +56,18 @@ def view_widget(items, **kwargs):
     )
 
     # We use the first item to select the correct widget
+    template: Any
     if not isinstance(items, Sized) or isinstance(items, LandmarkManager):
         template = items
     else:
-        template = items[0]
+        sized_items: Any = items
+        template = sized_items[0]
     # note that the ordering of this list is important - a TriMesh isa
     # PointCloud, so we must test for the more specialized case first
     # if we want to do that. Third item is an optional boolean test.
-    cls_to_items_widget = [
+    cls_to_items_widget: list[
+        tuple[type, Callable[..., Any], Callable[[Any], bool] | None]
+    ] = [
         (Image, visualize_images, None),
         (TriMesh, visualize_meshes_3d, lambda m: m.n_dims == 3),
         (PointCloud, visualize_shapes_2d, lambda pc: pc.n_dims == 2),

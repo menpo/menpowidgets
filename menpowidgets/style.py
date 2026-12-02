@@ -1,7 +1,15 @@
+from __future__ import annotations
+
 from io import BytesIO
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from menpo.image import Image
 
 
-def map_styles_to_hex_colours(style, background=False):
+def map_styles_to_hex_colours(
+    style: str | None, background: bool = False
+) -> str | None:
     r"""
     Function that returns the corresponding hex colour of a given style.
 
@@ -50,7 +58,7 @@ def map_styles_to_hex_colours(style, background=False):
             return None
 
 
-def parse_font_awesome_icon(option):
+def parse_font_awesome_icon(option: str | None) -> tuple[str | None, str | None]:
     r"""
     Function that parses an argument related to the `icon` and `description`
     properties of `ipywidgets.Button`. If the provided option is an `str` that
@@ -80,7 +88,7 @@ def parse_font_awesome_icon(option):
     return icon, description
 
 
-def convert_image_to_bytes(image):
+def convert_image_to_bytes(image: Image) -> bytes:
     r"""
     Function that given a :map:`Image` object, it converts it to the correct
     bytes format that can be used by IPython.html.widgets.Image().

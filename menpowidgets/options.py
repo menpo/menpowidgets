@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import Any, TYPE_CHECKING
+
 import asyncio
 import ipywidgets
 from IPython.display import display
@@ -40,6 +44,15 @@ from .utils import (
     lists_are_the_same,
     start_animation,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from .tools import WidgetColour
+
+    from menpo.visualize.types import Limits
+    from menpo.visualize.base import Renderer
+    from menpo.visualize.viewmatplotlib import MatplotlibRenderer
 
 
 class AnimationOptionsWidget(MenpoWidget):
@@ -143,17 +156,18 @@ class AnimationOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        index,
-        render_function=None,
-        index_style="buttons",
-        interval=0.2,
-        interval_step=0.05,
-        description="Index",
-        loop_enabled=True,
-        continuous_update=False,
-        style="",
-    ):
+        index: dict[str, int],
+        render_function: Callable[..., None] | None = None,
+        index_style: str = "buttons",
+        interval: float = 0.2,
+        interval_step: float = 0.05,
+        description: str = "Index",
+        loop_enabled: bool = True,
+        continuous_update: bool = False,
+        style: str = "",
+    ) -> None:
         # Create index widget
+        self.index_wid: Any  # IndexSliderWidget or IndexButtonsWidget by index_style
         if index_style == "slider":
             self.index_wid = IndexSliderWidget(
                 index, description=description, continuous_update=continuous_update
@@ -244,7 +258,7 @@ class AnimationOptionsWidget(MenpoWidget):
             [self.container], Int, index["index"], render_function=render_function
         )
 
-        def loop_pressed(change):
+        def loop_pressed(change: dict[str, Any]) -> None:
             if change["new"]:
                 self.loop_toggle.icon = "repeat"
             else:
@@ -252,7 +266,7 @@ class AnimationOptionsWidget(MenpoWidget):
 
         self.loop_toggle.observe(loop_pressed, names="value", type="change")
 
-        def fast_forward_pressed(name):
+        def fast_forward_pressed(name: Any) -> None:
             tmp = self.interval
             tmp -= self.interval_step
             if tmp < 0:
@@ -261,12 +275,12 @@ class AnimationOptionsWidget(MenpoWidget):
 
         self.fast_forward_button.on_click(fast_forward_pressed)
 
-        def fast_backward_pressed(name):
+        def fast_backward_pressed(name: Any) -> None:
             self.interval += self.interval_step
 
         self.fast_backward_button.on_click(fast_backward_pressed)
 
-        async def animate():
+        async def animate() -> None:
             # Get current index value
             i = self.selected_values
             # Disable the index widget
@@ -327,22 +341,22 @@ class AnimationOptionsWidget(MenpoWidget):
 
         self.play_button.on_click(lambda _: start_animation(self, animate))
 
-        def pause_pressed(_):
+        def pause_pressed(_: Any) -> None:
             self.pause_animation()
 
         self.pause_button.on_click(pause_pressed)
 
-        def stop_pressed(_):
+        def stop_pressed(_: Any) -> None:
             self.stop_animation()
 
         self.stop_button.on_click(stop_pressed)
 
-        def save_value(change):
+        def save_value(change: dict[str, Any]) -> None:
             self.selected_values = self.index_wid.selected_values
 
         self.index_wid.observe(save_value, names="selected_values", type="change")
 
-    def index_wid_disability(self, disabled):
+    def index_wid_disability(self, disabled: bool) -> None:
         if self.index_style == "buttons":
             self.index_wid.index_text.disabled = disabled
             self.index_wid.button_plus.disabled = disabled
@@ -351,7 +365,7 @@ class AnimationOptionsWidget(MenpoWidget):
             self.index_wid.slider.disabled = disabled
             self.index_wid.slider_text.disabled = disabled
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Sets a predefined style to the widget.
 
@@ -386,7 +400,9 @@ class AnimationOptionsWidget(MenpoWidget):
                 style, False
             )
 
-    def set_widget_state(self, index, allow_callback=True):
+    def set_widget_state(
+        self, index: dict[str, int], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the provided `index`
         values are different than `self.selected_values`.
@@ -441,13 +457,13 @@ class AnimationOptionsWidget(MenpoWidget):
         if allow_callback:
             self.call_render_function(old_value, self.selected_values)
 
-    def stop_animation(self):
+    def stop_animation(self) -> None:
         r"""
         Method that stops an active annotation.
         """
         self.please_stop = True
 
-    def pause_animation(self):
+    def pause_animation(self) -> None:
         r"""
         Method that pauses an active annotation.
         """
@@ -545,9 +561,15 @@ class Shape2DOptionsWidget(MenpoWidget):
         >>> wid.set_widget_state(labels, allow_callback=False)
     """
 
-    def __init__(self, labels, render_function=None, style="", suboptions_style=""):
+    def __init__(
+        self,
+        labels: list[str] | None,
+        render_function: Callable[..., None] | None = None,
+        style: str = "",
+        suboptions_style: str = "",
+    ) -> None:
         # Initialize default options dictionary
-        self.default_options = {}
+        self.default_options: dict[str, dict[str, Any]] = {}
 
         # Assign properties
         self.labels = labels
@@ -620,12 +642,12 @@ class Shape2DOptionsWidget(MenpoWidget):
         # Add callbacks
         self.add_callbacks()
 
-    def _set_visibility(self):
+    def _set_visibility(self) -> None:
         self.labels_options_wid.layout.display = (
             "none" if self.labels is None else "flex"
         )
 
-    def _save_options(self, change):
+    def _save_options(self, change: dict[str, Any]) -> None:
         # update selected values
         self.selected_values = {
             "image_view": self.image_view_switch.selected_values,
@@ -637,7 +659,7 @@ class Shape2DOptionsWidget(MenpoWidget):
         current_key = self.get_key(self.labels)
         self.default_options[current_key] = self.selected_values.copy()
 
-    def get_key(self, labels):
+    def get_key(self, labels: list[str] | None) -> str:
         r"""
         Function that returns a unique key based on the properties of the
         provided shape object.
@@ -654,7 +676,7 @@ class Shape2DOptionsWidget(MenpoWidget):
         """
         return "{}".format(labels)
 
-    def get_default_options(self, labels):
+    def get_default_options(self, labels: list[str] | None) -> dict[str, Any]:
         r"""
         Function that returns a `dict` with default options given a `list` of
         labels. The function returns the `dict` of options but also updates the
@@ -709,7 +731,7 @@ class Shape2DOptionsWidget(MenpoWidget):
             self.default_options[key]["with_labels"] = labels
         return self.default_options[key]
 
-    def add_callbacks(self):
+    def add_callbacks(self) -> None:
         r"""
         Function that adds the handler callback functions in all the widget
         components, which are necessary for the internal functionality.
@@ -727,7 +749,7 @@ class Shape2DOptionsWidget(MenpoWidget):
             self._save_options, names="selected_values", type="change"
         )
 
-    def remove_callbacks(self):
+    def remove_callbacks(self) -> None:
         r"""
         Function that removes all the internal handler callback functions.
         """
@@ -744,7 +766,7 @@ class Shape2DOptionsWidget(MenpoWidget):
             self._save_options, names="selected_values", type="change"
         )
 
-    def predefined_style(self, style, suboptions_style):
+    def predefined_style(self, style: str, suboptions_style: str) -> None:
         r"""
         Sets a predefined style to the widget.
 
@@ -790,7 +812,9 @@ class Shape2DOptionsWidget(MenpoWidget):
         tmp = self.line_options_wid.line_colour_widget
         tmp.apply_to_all_button.button_style = suboptions_style
 
-    def set_widget_state(self, labels, allow_callback=True):
+    def set_widget_state(
+        self, labels: list[str] | None, allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the provided `labels`
         are different than ``self.labels``.
@@ -947,9 +971,15 @@ class Shape3DOptionsWidget(MenpoWidget):
         >>> wid.set_widget_state(labels, allow_callback=False)
     """
 
-    def __init__(self, labels, render_function=None, style="", suboptions_style=""):
+    def __init__(
+        self,
+        labels: list[str] | None,
+        render_function: Callable[..., None] | None = None,
+        style: str = "",
+        suboptions_style: str = "",
+    ) -> None:
         # Initialize default options dictionary
-        self.default_options = {}
+        self.default_options: dict[str, dict[str, Any]] = {}
 
         # Assign properties
         self.labels = labels
@@ -1018,12 +1048,12 @@ class Shape3DOptionsWidget(MenpoWidget):
         # Add callbacks
         self.add_callbacks()
 
-    def _set_visibility(self):
+    def _set_visibility(self) -> None:
         self.labels_options_wid.layout.display = (
             "none" if self.labels is None else "flex"
         )
 
-    def _save_options(self, change):
+    def _save_options(self, change: dict[str, Any]) -> None:
         # update selected values
         self.selected_values = {
             "lines": self.line_options_wid.selected_values,
@@ -1034,7 +1064,7 @@ class Shape3DOptionsWidget(MenpoWidget):
         current_key = self.get_key(self.labels)
         self.default_options[current_key] = self.selected_values.copy()
 
-    def get_key(self, labels):
+    def get_key(self, labels: list[str] | None) -> str:
         r"""
         Function that returns a unique key based on the properties of the
         provided shape object.
@@ -1051,7 +1081,7 @@ class Shape3DOptionsWidget(MenpoWidget):
         """
         return "{}".format(labels)
 
-    def get_default_options(self, labels):
+    def get_default_options(self, labels: list[str] | None) -> dict[str, Any]:
         r"""
         Function that returns a `dict` with default options given a `list` of
         labels. The function returns the `dict` of options but also updates the
@@ -1100,7 +1130,7 @@ class Shape3DOptionsWidget(MenpoWidget):
             self.default_options[key]["with_labels"] = labels
         return self.default_options[key]
 
-    def add_callbacks(self):
+    def add_callbacks(self) -> None:
         r"""
         Function that adds the handler callback functions in all the widget
         components, which are necessary for the internal functionality.
@@ -1115,7 +1145,7 @@ class Shape3DOptionsWidget(MenpoWidget):
             self._save_options, names="selected_values", type="change"
         )
 
-    def remove_callbacks(self):
+    def remove_callbacks(self) -> None:
         r"""
         Function that removes all the internal handler callback functions.
         """
@@ -1129,7 +1159,7 @@ class Shape3DOptionsWidget(MenpoWidget):
             self._save_options, names="selected_values", type="change"
         )
 
-    def predefined_style(self, style, suboptions_style):
+    def predefined_style(self, style: str, suboptions_style: str) -> None:
         r"""
         Sets a predefined style to the widget.
 
@@ -1173,7 +1203,9 @@ class Shape3DOptionsWidget(MenpoWidget):
         tmp = self.line_options_wid.line_colour_widget
         tmp.apply_to_all_button.button_style = suboptions_style
 
-    def set_widget_state(self, labels, allow_callback=True):
+    def set_widget_state(
+        self, labels: list[str] | None, allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the provided `labels`
         are different than ``self.labels``.
@@ -1310,9 +1342,14 @@ class Mesh3DOptionsWidget(MenpoWidget):
         >>> wid.set_widget_state(False, allow_callback=False)
     """
 
-    def __init__(self, textured, render_function=None, style=""):
+    def __init__(
+        self,
+        textured: bool,
+        render_function: Callable[..., None] | None = None,
+        style: str = "",
+    ) -> None:
         # Initialize default options dictionary
-        self.default_options = {}
+        self.default_options: dict[str, dict[str, Any]] = {}
 
         # Assign properties
         self.textured = textured
@@ -1376,7 +1413,7 @@ class Mesh3DOptionsWidget(MenpoWidget):
         # Add callbacks
         self.add_callbacks()
 
-    def add_callbacks(self):
+    def add_callbacks(self) -> None:
         r"""
         Function that adds the handler callback functions in all the widget
         components, which are necessary for the internal functionality.
@@ -1388,7 +1425,7 @@ class Mesh3DOptionsWidget(MenpoWidget):
             self._save_options, names="selected_values", type="change"
         )
 
-    def remove_callbacks(self):
+    def remove_callbacks(self) -> None:
         r"""
         Function that removes all the internal handler callback functions.
         """
@@ -1399,7 +1436,7 @@ class Mesh3DOptionsWidget(MenpoWidget):
             self._save_options, names="selected_values", type="change"
         )
 
-    def _save_options(self, change):
+    def _save_options(self, change: dict[str, Any]) -> None:
         # update selected values
         if self.textured:
             self.selected_values = self.textured_trimesh_wid.selected_values.copy()
@@ -1409,7 +1446,7 @@ class Mesh3DOptionsWidget(MenpoWidget):
         current_key = self.get_key(self.textured)
         self.default_options[current_key] = self.selected_values.copy()
 
-    def _set_visibility(self):
+    def _set_visibility(self) -> None:
         if self.textured:
             self.trimesh_wid.layout.display = "none"
             self.textured_trimesh_wid.layout.display = "flex"
@@ -1417,7 +1454,7 @@ class Mesh3DOptionsWidget(MenpoWidget):
             self.textured_trimesh_wid.layout.display = "none"
             self.trimesh_wid.layout.display = "flex"
 
-    def get_key(self, textured):
+    def get_key(self, textured: bool) -> str:
         r"""
         Function that returns a unique key based on the properties of the
         provided mesh object.
@@ -1435,7 +1472,7 @@ class Mesh3DOptionsWidget(MenpoWidget):
         """
         return "{}".format(textured)
 
-    def get_default_options(self, textured):
+    def get_default_options(self, textured: bool) -> dict[str, Any]:
         r"""
         Function that returns a `dict` with default options given the `textured`
         property. The function returns the `dict` of options but also updates
@@ -1479,7 +1516,7 @@ class Mesh3DOptionsWidget(MenpoWidget):
                 }
         return self.default_options[key]
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Sets a predefined style to the widget.
 
@@ -1502,7 +1539,7 @@ class Mesh3DOptionsWidget(MenpoWidget):
         self.container.box_style = style
         self.container.border = "0px"
 
-    def set_widget_state(self, textured, allow_callback=True):
+    def set_widget_state(self, textured: bool, allow_callback: bool = True) -> None:
         r"""
         Method that updates the state of the widget, if the provided `textured`
         is different than ``self.textured``.
@@ -1687,16 +1724,16 @@ class RendererOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        options_tabs,
-        labels,
-        axes_x_limits=None,
-        axes_y_limits=None,
-        render_function=None,
-        style="",
-    ):
+        options_tabs: list[str],
+        labels: list[str] | None,
+        axes_x_limits: Limits = None,
+        axes_y_limits: Limits = None,
+        render_function: Callable[..., None] | None = None,
+        style: str = "",
+    ) -> None:
         # Initialise default options dictionary
-        self.default_options = {}
-        self.global_options = {}
+        self.default_options: dict[str, dict[str, Any]] = {}
+        self.global_options: dict[str, Any] = {}
 
         # Assign properties
         self.labels = labels
@@ -1707,8 +1744,8 @@ class RendererOptionsWidget(MenpoWidget):
         renderer_options = self.get_default_options(labels)
 
         # Create children
-        self.options_widgets = []
-        self.tab_titles = []
+        self.options_widgets: list[MenpoWidget] = []
+        self.tab_titles: list[str] = []
         for o in options_tabs:
             if o == "lines_matplotlib":
                 self.options_widgets.append(
@@ -1877,7 +1914,7 @@ class RendererOptionsWidget(MenpoWidget):
         # Add callbacks
         self.add_callbacks()
 
-    def _save_options(self, change):
+    def _save_options(self, change: dict[str, Any]) -> None:
         # update selected values
         self.selected_values = {
             o: self.options_widgets[i].selected_values
@@ -1929,7 +1966,7 @@ class RendererOptionsWidget(MenpoWidget):
         if "axes" in self.options_tabs:
             self.global_options["axes"] = self.selected_values["axes"]
 
-    def add_callbacks(self):
+    def add_callbacks(self) -> None:
         r"""
         Function that adds the handler callback functions in all the widget
         components, which are necessary for the internal functionality.
@@ -1937,14 +1974,14 @@ class RendererOptionsWidget(MenpoWidget):
         for wid in self.options_widgets:
             wid.observe(self._save_options, names="selected_values", type="change")
 
-    def remove_callbacks(self):
+    def remove_callbacks(self) -> None:
         r"""
         Function that removes all the internal handler callback functions.
         """
         for wid in self.options_widgets:
             wid.unobserve(self._save_options, names="selected_values", type="change")
 
-    def get_key(self, labels):
+    def get_key(self, labels: list[str] | None) -> str:
         r"""
         Function that returns a unique key based on the provided labels.
 
@@ -1960,7 +1997,9 @@ class RendererOptionsWidget(MenpoWidget):
         """
         return "{}".format(labels)
 
-    def initialise_global_options(self, axes_x_limits, axes_y_limits):
+    def initialise_global_options(
+        self, axes_x_limits: Limits, axes_y_limits: Limits
+    ) -> None:
         r"""
         Function that returns a `dict` with global options, i.e. options that do
         not depend on `labels`.  The functions updates ``self.global_options``
@@ -2068,7 +2107,7 @@ class RendererOptionsWidget(MenpoWidget):
                     "grid_line_width": 0.5,
                 }
 
-    def get_default_options(self, labels):
+    def get_default_options(self, labels: list[str] | None) -> dict[str, Any]:
         r"""
         Function that returns a `dict` with default options given a `list` of
         labels. The function returns the `dict` of options but also updates the
@@ -2135,7 +2174,7 @@ class RendererOptionsWidget(MenpoWidget):
                 }
         return self.default_options[key]
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Function that sets a predefined style on the widget.
 
@@ -2198,7 +2237,9 @@ class RendererOptionsWidget(MenpoWidget):
                     i
                 ].axes_limits_widget.axes_y_limits_toggles.button_style = "primary"
 
-    def set_widget_state(self, labels, allow_callback=True):
+    def set_widget_state(
+        self, labels: list[str] | None, allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the provided `labels`
         are different than ``self.labels``.
@@ -2359,13 +2400,19 @@ class ImageOptionsWidget(MenpoWidget):
 
     """
 
-    def __init__(self, n_channels, image_is_masked, render_function=None, style=""):
+    def __init__(
+        self,
+        n_channels: int,
+        image_is_masked: bool,
+        render_function: Callable[..., None] | None = None,
+        style: str = "",
+    ) -> None:
         # Initialise default options dictionary
-        self.default_options = {}
+        self.default_options: dict[str, dict[str, Any]] = {}
 
         # Assign properties
-        self.n_channels = None
-        self.image_is_masked = None
+        self.n_channels: int | None = None
+        self.image_is_masked: bool | None = None
 
         # Create children
         slice_options = {"command": "0", "length": n_channels}
@@ -2433,7 +2480,7 @@ class ImageOptionsWidget(MenpoWidget):
         self.set_widget_state(n_channels, image_is_masked, allow_callback=False)
 
         # Set slider update
-        def slider_sync(change):
+        def slider_sync(change: dict[str, Any]) -> None:
             self.alpha_text.value = "{:.2f}".format(float(change["new"]))
 
         self.alpha_slider.observe(slider_sync, names="value", type="change")
@@ -2441,14 +2488,14 @@ class ImageOptionsWidget(MenpoWidget):
         # Set style
         self.predefined_style(style)
 
-    def _add_cmap_select(self):
+    def _add_cmap_select(self) -> None:
         cmap_dict = colourmap_options()
         self.cmap_select = ipywidgets.Dropdown(
             options=cmap_dict, value=None, layout=ipywidgets.Layout(width="3cm")
         )
         self.cmap_select.observe(self._save_options, names="value", type="change")
 
-    def add_callbacks(self):
+    def add_callbacks(self) -> None:
         r"""
         Function that adds the handler callback functions in all the widget
         components, which are necessary for the internal functionality.
@@ -2468,7 +2515,7 @@ class ImageOptionsWidget(MenpoWidget):
         self.cmap_select.observe(self._save_options, names="value", type="change")
         self.alpha_slider.observe(self._save_options, names="value", type="change")
 
-    def remove_callbacks(self):
+    def remove_callbacks(self) -> None:
         r"""
         Function that removes all the internal handler callback functions.
         """
@@ -2487,7 +2534,7 @@ class ImageOptionsWidget(MenpoWidget):
         self.cmap_select.unobserve(self._save_options, names="value", type="change")
         self.alpha_slider.unobserve(self._save_options, names="value", type="change")
 
-    def _save_options(self, change):
+    def _save_options(self, change: dict[str, Any]) -> None:
         # get channels value
         channels_val = self.channels_wid.selected_values
         if self.rgb_checkbox.selected_values and self.n_channels == 3:
@@ -2508,7 +2555,7 @@ class ImageOptionsWidget(MenpoWidget):
         current_key = self.get_key(self.n_channels, self.image_is_masked)
         self.default_options[current_key] = self.selected_values
 
-    def _save_channels(self, change):
+    def _save_channels(self, change: dict[str, Any]) -> None:
         if self.n_channels == 3:
             # temporarily remove rgb callback
             self.rgb_checkbox.unobserve(self._save_rgb, names="value", type="change")
@@ -2518,7 +2565,7 @@ class ImageOptionsWidget(MenpoWidget):
             self.rgb_checkbox.observe(self._save_rgb, names="value", type="change")
         self._save_options({})
 
-    def _save_rgb(self, change):
+    def _save_rgb(self, change: dict[str, Any]) -> None:
         if change["new"]:
             # temporarily remove channels callback
             self.channels_wid.unobserve(
@@ -2534,17 +2581,18 @@ class ImageOptionsWidget(MenpoWidget):
             )
         self._save_options({})
 
-    def set_visibility(self):
+    def set_visibility(self) -> None:
         r"""
         Function that sets the visibility of the various components of the
         widget, depending on the properties of the current image object, i.e.
         ``self.n_channels`` and ``self.image_is_masked``.
         """
+        assert self.n_channels is not None  # set by set_widget_state
         self.channels_wid.layout.display = "flex" if self.n_channels > 1 else "none"
         self.rgb_checkbox.layout.display = "flex" if self.n_channels == 3 else "none"
         self.masked_checkbox.layout.display = "flex" if self.image_is_masked else "none"
 
-    def get_key(self, n_channels, image_is_masked):
+    def get_key(self, n_channels: int | None, image_is_masked: bool | None) -> str:
         r"""
         Function that returns a unique key based on the properties of the
         provided image object.
@@ -2564,7 +2612,9 @@ class ImageOptionsWidget(MenpoWidget):
         """
         return "{}_{}".format(n_channels, image_is_masked)
 
-    def get_default_options(self, n_channels, image_is_masked):
+    def get_default_options(
+        self, n_channels: int, image_is_masked: bool
+    ) -> dict[str, Any]:
         r"""
         Function that returns a `dict` with default options given the properties
         of an image object, i.e. `n_channels` and `image_is_masked`. The function
@@ -2604,7 +2654,7 @@ class ImageOptionsWidget(MenpoWidget):
             }
         return self.default_options[key]
 
-    def _parse_channels_value(self, channels):
+    def _parse_channels_value(self, channels: list[int] | int | None) -> str:
         if channels is None:
             return "0, 1, 2"
         elif isinstance(channels, list):
@@ -2612,7 +2662,7 @@ class ImageOptionsWidget(MenpoWidget):
         else:
             return str(channels)
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Function that sets a predefined style on the widget.
 
@@ -2634,7 +2684,12 @@ class ImageOptionsWidget(MenpoWidget):
         self.container.box_style = style
         self.container.border = "0px"
 
-    def set_widget_state(self, n_channels, image_is_masked, allow_callback=True):
+    def set_widget_state(
+        self,
+        n_channels: int,
+        image_is_masked: bool,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the key generated with
         :meth:`get_key` based on the provided `n_channels` and `image_is_masked`
@@ -2801,9 +2856,16 @@ class LandmarkOptionsWidget(MenpoWidget):
 
     """
 
-    def __init__(self, group_keys, labels_keys, type, render_function=None, style=""):
+    def __init__(
+        self,
+        group_keys: list[str] | None,
+        labels_keys: list[list[str] | None] | None,
+        type: str,
+        render_function: Callable[..., None] | None = None,
+        style: str = "",
+    ) -> None:
         # Initialise default options dictionary
-        self.default_options = {}
+        self.default_options: dict[str, dict[str, Any]] = {}
 
         # Assign properties
         self.group_keys = group_keys
@@ -2871,7 +2933,7 @@ class LandmarkOptionsWidget(MenpoWidget):
         # Set visibility
         self.set_visibility()
 
-    def add_callbacks(self):
+    def add_callbacks(self) -> None:
         r"""
         Function that adds the handler callback functions in all the widget
         components, which are necessary for the internal functionality.
@@ -2880,7 +2942,7 @@ class LandmarkOptionsWidget(MenpoWidget):
         self.shape_options_wid.add_render_function(self._save_options)
         self.render_landmarks_switch.add_render_function(self._render_landmarks_fun)
 
-    def remove_callbacks(self):
+    def remove_callbacks(self) -> None:
         r"""
         Function that removes all the internal handler callback functions.
         """
@@ -2888,18 +2950,19 @@ class LandmarkOptionsWidget(MenpoWidget):
         self.shape_options_wid.remove_render_function()
         self.render_landmarks_switch.remove_render_function()
 
-    def _group_fun(self, change):
+    def _group_fun(self, change: dict[str, Any]) -> None:
+        assert self.labels_keys is not None  # only active with landmark groups
         idx = self.group_dropdown.value
         self.shape_options_wid.set_widget_state(
             self.labels_keys[idx], allow_callback=False
         )
         self._save_options({})
 
-    def _render_landmarks_fun(self, change):
+    def _render_landmarks_fun(self, change: dict[str, Any]) -> None:
         self.box_5.layout.display = "flex" if change["new"] else "none"
         self._save_options({})
 
-    def _save_options(self, change):
+    def _save_options(self, change: dict[str, Any]) -> None:
         if self.group_keys is None:
             if self.type == "2D":
                 self.selected_values = {
@@ -2949,7 +3012,7 @@ class LandmarkOptionsWidget(MenpoWidget):
                     "markers": self.shape_options_wid.selected_values["markers"],
                 }
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Sets a predefined style to the widget.
 
@@ -2972,7 +3035,9 @@ class LandmarkOptionsWidget(MenpoWidget):
         self.container.box_style = style
         self.container.border = "0px"
 
-    def get_key(self, group_keys, labels_keys):
+    def get_key(
+        self, group_keys: list[str] | None, labels_keys: list[list[str] | None] | None
+    ) -> str:
         r"""
         Function that returns a unique key based on the properties of the
         provided landmarks.
@@ -2993,7 +3058,9 @@ class LandmarkOptionsWidget(MenpoWidget):
         """
         return "{}_{}".format(group_keys, labels_keys)
 
-    def get_default_options(self, group_keys, labels_keys):
+    def get_default_options(
+        self, group_keys: list[str] | None, labels_keys: list[list[str] | None] | None
+    ) -> dict[str, Any]:
         r"""
         Function that returns a `dict` with default options based on the
         properties of the provided landmarks. The function returns the `dict` of
@@ -3026,6 +3093,7 @@ class LandmarkOptionsWidget(MenpoWidget):
                     }
                 }
             else:
+                assert labels_keys is not None  # given alongside group_keys
                 self.default_options[key] = {
                     "landmarks": {
                         "group": group_keys[0],
@@ -3033,20 +3101,26 @@ class LandmarkOptionsWidget(MenpoWidget):
                         "render_landmarks": True,
                     }
                 }
-                tmp = self.shape_options_wid.get_default_options(labels_keys)
+                # Passes the whole list of per-group labels where one group's labels are
+                # expected (reported as a real bug; behaviour kept unchanged).
+                tmp = self.shape_options_wid.get_default_options(
+                    labels_keys  # type: ignore[arg-type]
+                )
                 self.default_options[key]["lines"] = tmp["lines"]
                 self.default_options[key]["markers"] = tmp["markers"]
                 if self.type == "2D":
                     self.default_options[key]["image_view"] = tmp["image_view"]
         return self.default_options[key]
 
-    def _parse_group_keys_labels_keys(self, group_keys, labels_keys):
+    def _parse_group_keys_labels_keys(
+        self, group_keys: list[str] | None, labels_keys: list[list[str] | None] | None
+    ) -> tuple[list[str], list[list[str] | None] | None, bool]:
         if group_keys is None or len(group_keys) == 0:
             return [" "], [[" "]], True
         else:
             return group_keys, labels_keys, False
 
-    def set_visibility(self):
+    def set_visibility(self) -> None:
         r"""
         Function that sets the visibility of the various components of the
         widget, depending on the properties of the current image object, i.e.
@@ -3065,7 +3139,12 @@ class LandmarkOptionsWidget(MenpoWidget):
             )
             self.box_2.layout.display = "none" if len(self.group_keys) == 1 else "flex"
 
-    def set_widget_state(self, group_keys, labels_keys, allow_callback=True):
+    def set_widget_state(
+        self,
+        group_keys: list[str] | None,
+        labels_keys: list[list[str] | None] | None,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the key generated with
         :meth:`get_key` based on the provided `group_keys` and `labels_keys`
@@ -3121,8 +3200,9 @@ class LandmarkOptionsWidget(MenpoWidget):
                     landmark_options["landmarks"]["render_landmarks"],
                     allow_callback=False,
                 )
+                assert labels_keys is not None  # given alongside group_keys
                 self.shape_options_wid.set_widget_state(
-                    self.labels_keys[group_idx], allow_callback=False
+                    labels_keys[group_idx], allow_callback=False
                 )
 
             # Get values
@@ -3189,7 +3269,7 @@ class TextPrintWidget(ipywidgets.Box):
         >>> wid.set_widget_state(['M', 'E', 'N', 'P', 'O'])
     """
 
-    def __init__(self, text_per_line, style=""):
+    def __init__(self, text_per_line: list[str], style: str = "") -> None:
         txt = self._convert_text_list_to_html(text_per_line)
         self.text_html = ipywidgets.HTML(txt)
         self.container = ipywidgets.VBox([self.text_html])
@@ -3201,7 +3281,7 @@ class TextPrintWidget(ipywidgets.Box):
         # Set style
         self.predefined_style(style)
 
-    def _convert_text_list_to_html(self, text_per_line):
+    def _convert_text_list_to_html(self, text_per_line: list[str]) -> str:
         txt = "<p>"
         for i, t in enumerate(text_per_line):
             if i == len(text_per_line) - 1:
@@ -3211,7 +3291,7 @@ class TextPrintWidget(ipywidgets.Box):
         txt += "</p>"
         return txt
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Function that sets a predefined style on the widget.
 
@@ -3233,7 +3313,7 @@ class TextPrintWidget(ipywidgets.Box):
         self.container.box_style = style
         self.container.border = "0px"
 
-    def set_widget_state(self, text_per_line):
+    def set_widget_state(self, text_per_line: list[str]) -> None:
         r"""
         Method that updates the state of the widget with a new `list` of lines.
 
@@ -3297,18 +3377,18 @@ class SaveMatplotlibFigureOptionsWidget(ipywidgets.Box):
 
     def __init__(
         self,
-        renderer=None,
-        file_format="png",
-        dpi=None,
-        orientation="portrait",
-        paper_type="letter",
-        transparent=False,
-        face_colour="white",
-        edge_colour="white",
-        pad_inches=0.0,
-        overwrite=False,
-        style="",
-    ):
+        renderer: Renderer | None = None,
+        file_format: str = "png",
+        dpi: float | None = None,
+        orientation: str = "portrait",
+        paper_type: str = "letter",
+        transparent: bool = False,
+        face_colour: WidgetColour = "white",
+        edge_colour: WidgetColour = "white",
+        pad_inches: float = 0.0,
+        overwrite: bool = False,
+        style: str = "",
+    ) -> None:
         from os import getcwd
         from os.path import join, splitext
         from pathlib import Path
@@ -3470,13 +3550,13 @@ class SaveMatplotlibFigureOptionsWidget(ipywidgets.Box):
         self.predefined_style(style)
 
         # Set functionality
-        def paper_type_visibility(change):
+        def paper_type_visibility(change: Any) -> None:
             _, file_extension = splitext(self.filename_text.value)
             self.box_4.layout.display = "flex" if file_extension[1:] == "ps" else "none"
 
         self.filename_text.on_submit(paper_type_visibility)
 
-        def save_function(name):
+        def save_function(name: Any) -> None:
             # set save button state
             self.error_latex.value = ""
             self.save_button.description = "  Saving..."
@@ -3501,8 +3581,8 @@ class SaveMatplotlibFigureOptionsWidget(ipywidgets.Box):
                     overwrite=self.overwrite_checkbox.selected_values,
                 )
                 self.error_latex.value = ""
-            except ValueError as e:
-                e = str(e)
+            except ValueError as err:
+                e = str(err)
                 if (
                     e[-65:] == "Please set the overwrite kwarg if you wish to "
                     "overwrite the file."
@@ -3525,7 +3605,7 @@ class SaveMatplotlibFigureOptionsWidget(ipywidgets.Box):
 
         self.save_button.on_click(save_function)
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Function that sets a predefined style on the widget.
 
@@ -3591,13 +3671,13 @@ class Save3dFigureOptionsWidget(ipywidgets.Box):
 
     def __init__(
         self,
-        renderer=None,
-        file_format="png",
-        size=None,
-        magnification="auto",
-        overwrite=False,
-        style="",
-    ):
+        renderer: Any = None,
+        file_format: str = "png",
+        size: tuple[int, int] | None = None,
+        magnification: float | str = "auto",
+        overwrite: bool = False,
+        style: str = "",
+    ) -> None:
         from os import getcwd
         from os.path import join
         from pathlib import Path
@@ -3690,20 +3770,20 @@ class Save3dFigureOptionsWidget(ipywidgets.Box):
         self.predefined_style(style)
 
         # Set functionality
-        def size_disable(change):
+        def size_disable(change: dict[str, Any]) -> None:
             self.size_height.disabled = not self.size_checkbox.selected_values
             self.size_width.disabled = not self.size_checkbox.selected_values
 
         self.size_checkbox.observe(size_disable, names="selected_values", type="change")
         size_disable({"new": self.size_checkbox.selected_values})
 
-        def magn_disable(change):
+        def magn_disable(change: dict[str, Any]) -> None:
             self.magn_text.disabled = change["new"]
 
         self.magn_toggle.observe(magn_disable, names="value", type="change")
         magn_disable({"new": self.magn_toggle.value})
 
-        def save_function(name):
+        def save_function(name: Any) -> None:
             # set save button state
             self.error_latex.value = ""
             self.save_button.description = "  Saving..."
@@ -3716,7 +3796,7 @@ class Save3dFigureOptionsWidget(ipywidgets.Box):
                     int(self.size_height.value),
                     int(self.size_width.value),
                 )
-            selected_magn = "auto"
+            selected_magn: float | str = "auto"
             if not self.magn_toggle.value:
                 selected_magn = float(self.magn_text.value)
             try:
@@ -3729,8 +3809,8 @@ class Save3dFigureOptionsWidget(ipywidgets.Box):
                     overwrite=self.overwrite_checkbox.selected_values,
                 )
                 self.error_latex.value = ""
-            except ValueError as e:
-                e = str(e)
+            except ValueError as err:
+                e = str(err)
                 if (
                     e[-65:] == "Please set the overwrite kwarg if you wish to "
                     "overwrite the file."
@@ -3753,7 +3833,7 @@ class Save3dFigureOptionsWidget(ipywidgets.Box):
 
         self.save_button.on_click(save_function)
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Function that sets a predefined style on the widget.
 
@@ -3867,9 +3947,15 @@ class PatchOptionsWidget(MenpoWidget):
 
     """
 
-    def __init__(self, n_patches, n_offsets, render_function=None, style=""):
+    def __init__(
+        self,
+        n_patches: int,
+        n_offsets: int,
+        render_function: Callable[..., None] | None = None,
+        style: str = "",
+    ) -> None:
         # Initialise default options dictionary
-        self.default_options = {}
+        self.default_options: dict[str, dict[str, Any]] = {}
 
         # Assign properties
         self.n_offsets = n_offsets
@@ -3984,7 +4070,7 @@ class PatchOptionsWidget(MenpoWidget):
         )
 
         # Set functions
-        def change_toggle_description(change):
+        def change_toggle_description(change: dict[str, Any]) -> None:
             if change["new"]:
                 self.background_toggle.description = "white"
             else:
@@ -3994,7 +4080,7 @@ class PatchOptionsWidget(MenpoWidget):
             change_toggle_description, names="value", type="change"
         )
 
-        def line_options_visibility(change):
+        def line_options_visibility(change: dict[str, Any]) -> None:
             self.box_5.layout.display = (
                 "flex" if self.render_bbox_checkbox.selected_values else "none"
             )
@@ -4010,7 +4096,7 @@ class PatchOptionsWidget(MenpoWidget):
         # Set style
         self.predefined_style(style)
 
-    def add_callbacks(self):
+    def add_callbacks(self) -> None:
         r"""
         Function that adds the handler callback functions in all the widget
         components, which are necessary for the internal functionality.
@@ -4039,7 +4125,7 @@ class PatchOptionsWidget(MenpoWidget):
             self._save_options, names="selected_values", type="change"
         )
 
-    def remove_callbacks(self):
+    def remove_callbacks(self) -> None:
         r"""
         Function that removes all the internal handler callback functions.
         """
@@ -4069,7 +4155,7 @@ class PatchOptionsWidget(MenpoWidget):
             self._save_options, names="selected_values", type="change"
         )
 
-    def _save_options(self, change):
+    def _save_options(self, change: dict[str, Any]) -> None:
         # set background attributes
         self.background_toggle.description = (
             "white" if self.background_toggle.value else "black"
@@ -4090,7 +4176,7 @@ class PatchOptionsWidget(MenpoWidget):
         current_key = self.get_key(self.n_patches, self.n_offsets)
         self.default_options[current_key] = self.selected_values.copy()
 
-    def get_key(self, n_patches, n_offsets):
+    def get_key(self, n_patches: int, n_offsets: int) -> str:
         r"""
         Function that returns a unique key based on the properties of the
         provided patches object.
@@ -4109,7 +4195,7 @@ class PatchOptionsWidget(MenpoWidget):
         """
         return "{}_{}".format(n_patches, n_offsets)
 
-    def get_default_options(self, n_patches, n_offsets):
+    def get_default_options(self, n_patches: int, n_offsets: int) -> dict[str, Any]:
         r"""
         Function that returns a `dict` with default options given the properties
         of a patches object, i.e. `n_patches` and `n_offsets`. The function
@@ -4171,7 +4257,7 @@ class PatchOptionsWidget(MenpoWidget):
             }
         return self.default_options[key]
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Function that sets a predefined style on the widget.
 
@@ -4193,7 +4279,9 @@ class PatchOptionsWidget(MenpoWidget):
         self.container.box_style = style
         self.container.border = "0px"
 
-    def set_widget_state(self, n_patches, n_offsets, allow_callback=True):
+    def set_widget_state(
+        self, n_patches: int, n_offsets: int, allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the key generated with
         :meth:`get_key` based on the provided `n_patches` and `n_offsets`
@@ -4351,7 +4439,12 @@ class PlotMatplotlibOptionsWidget(MenpoWidget):
 
     """
 
-    def __init__(self, legend_entries, render_function=None, style=""):
+    def __init__(
+        self,
+        legend_entries: list[str],
+        render_function: Callable[..., None] | None = None,
+        style: str = "",
+    ) -> None:
         # Assign properties
         self.legend_entries = legend_entries
         self.n_curves = len(legend_entries)
@@ -4380,7 +4473,7 @@ class PlotMatplotlibOptionsWidget(MenpoWidget):
             },
             render_checkbox_title="Render markers",
         )
-        curves_dict = {}
+        curves_dict: dict[str, int] = {}
         for i, s in enumerate(self.legend_entries):
             curves_dict[s] = i
         self.curves_title = ipywidgets.HTML(value="Curve")
@@ -4532,7 +4625,7 @@ class PlotMatplotlibOptionsWidget(MenpoWidget):
         self.predefined_style(style)
 
         # Set functionality
-        def get_legend_entries(change):
+        def get_legend_entries(change: dict[str, Any]) -> None:
             # get legend entries
             tmp_entries = str(self.legend_entries_text.value).splitlines()
             if len(tmp_entries) < self.n_curves:
@@ -4542,7 +4635,7 @@ class PlotMatplotlibOptionsWidget(MenpoWidget):
                     tmp_entries.append("curve {}".format(kk))
             self.legend_entries = tmp_entries[: self.n_curves]
             # update dropdown menu
-            curves_dir = {}
+            curves_dir: dict[str, int] = {}
             for j, le in enumerate(self.legend_entries):
                 curves_dir[le] = j
             self.curves_dropdown.options = curves_dir
@@ -4554,7 +4647,7 @@ class PlotMatplotlibOptionsWidget(MenpoWidget):
             get_legend_entries, names="value", type="change"
         )
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             # get lines and markers options
             k = self.curves_dropdown.value
             render_lines = list(self.selected_values["render_lines"])
@@ -4657,7 +4750,7 @@ class PlotMatplotlibOptionsWidget(MenpoWidget):
         self.grid_wid.observe(save_options, names="selected_values", type="change")
         self.zoom_wid.observe(save_options, names="selected_values", type="change")
 
-        def update_lines_markers(change):
+        def update_lines_markers(change: dict[str, Any]) -> None:
             k = self.curves_dropdown.value
 
             # remove save options callback
@@ -4705,7 +4798,7 @@ class PlotMatplotlibOptionsWidget(MenpoWidget):
 
         self.curves_dropdown.observe(update_lines_markers, names="value", type="change")
 
-    def create_default_options(self):
+    def create_default_options(self) -> dict[str, Any]:
         r"""
         Function that returns a `dict` with default options.
         """
@@ -4769,15 +4862,15 @@ class PlotMatplotlibOptionsWidget(MenpoWidget):
             "zoom": [1.0, 1.0],
         }
 
-    def _convert_list_to_legend_entries(self, l):
-        tmp_lines = []
+    def _convert_list_to_legend_entries(self, l: list[str]) -> str:
+        tmp_lines: list[str] = []
         for k in l:
             tmp_lines.append(k)
             tmp_lines.append("\n")
         tmp_lines = tmp_lines[:-1]
         return "".join(tmp_lines)
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Function that sets a predefined style on the widget.
 
@@ -4923,22 +5016,22 @@ class LinearModelParametersWidget(MenpoWidget):
 
     def __init__(
         self,
-        n_parameters,
-        render_function=None,
-        mode="multiple",
-        params_str="Parameter ",
-        params_bounds=(-3.0, 3.0),
-        params_step=0.1,
-        plot_variance_visible=True,
-        plot_variance_function=None,
-        animation_visible=True,
-        loop_enabled=False,
-        interval=0.0,
-        interval_step=0.05,
-        animation_step=0.5,
-        style="",
-        continuous_update=False,
-    ):
+        n_parameters: int,
+        render_function: Callable[..., None] | None = None,
+        mode: str = "multiple",
+        params_str: str = "Parameter ",
+        params_bounds: tuple[float, float] = (-3.0, 3.0),
+        params_step: float = 0.1,
+        plot_variance_visible: bool = True,
+        plot_variance_function: Callable[..., None] | None = None,
+        animation_visible: bool = True,
+        loop_enabled: bool = False,
+        interval: float = 0.0,
+        interval_step: float = 0.05,
+        animation_step: float = 0.5,
+        style: str = "",
+        continuous_update: bool = False,
+    ) -> None:
         # If only one slider requested, then set mode to multiple
         if n_parameters == 1:
             mode = "multiple"
@@ -5069,7 +5162,7 @@ class LinearModelParametersWidget(MenpoWidget):
         # Set functionality
         if mode == "single":
             # Assign slider value to parameters values list
-            def save_slider_value(change):
+            def save_slider_value(change: dict[str, Any]) -> None:
                 current_parameters = list(self.selected_values)
                 current_parameters[self.dropdown_params.value] = change["new"]
                 self.selected_values = current_parameters
@@ -5077,7 +5170,7 @@ class LinearModelParametersWidget(MenpoWidget):
             self.slider.observe(save_slider_value, names="value", type="change")
 
             # Set correct value to slider when drop down menu value changes
-            def set_slider_value(change):
+            def set_slider_value(change: dict[str, Any]) -> None:
                 # Temporarily remove render callback
                 render_fun = self._render_function
                 self.remove_render_function()
@@ -5092,7 +5185,7 @@ class LinearModelParametersWidget(MenpoWidget):
             for w in self.sliders:
                 w.observe(self._save_slider_value_from_id, names="value", type="change")
 
-        def reset_parameters(name):
+        def reset_parameters(name: Any) -> None:
             # Keep old value
             old_value = self.selected_values
 
@@ -5116,7 +5209,7 @@ class LinearModelParametersWidget(MenpoWidget):
         self.reset_button.on_click(reset_parameters)
 
         # Set functionality
-        def loop_pressed(change):
+        def loop_pressed(change: dict[str, Any]) -> None:
             if change["new"]:
                 self.loop_toggle.icon = "repeat"
             else:
@@ -5124,7 +5217,7 @@ class LinearModelParametersWidget(MenpoWidget):
 
         self.loop_toggle.observe(loop_pressed, names="value", type="change")
 
-        def fast_forward_pressed(name):
+        def fast_forward_pressed(name: Any) -> None:
             tmp = self.interval
             tmp -= self.interval_step
             if tmp < 0:
@@ -5133,12 +5226,12 @@ class LinearModelParametersWidget(MenpoWidget):
 
         self.fast_forward_button.on_click(fast_forward_pressed)
 
-        def fast_backward_pressed(name):
+        def fast_backward_pressed(name: Any) -> None:
             self.interval += self.interval_step
 
         self.fast_backward_button.on_click(fast_backward_pressed)
 
-        async def animate():
+        async def animate() -> None:
             reset_parameters("")
             self.please_stop = False
             self.reset_button.disabled = True
@@ -5283,22 +5376,22 @@ class LinearModelParametersWidget(MenpoWidget):
 
         self.play_button.on_click(lambda _: start_animation(self, animate))
 
-        def stop_pressed(_):
+        def stop_pressed(_: Any) -> None:
             self.stop_animation()
 
         self.stop_button.on_click(stop_pressed)
 
         # Set plot variance function
-        self._variance_function = None
+        self._variance_function: Callable[..., None] | None = None
         self.add_variance_function(plot_variance_function)
 
-    def _save_slider_value_from_id(self, change):
+    def _save_slider_value_from_id(self, change: dict[str, Any]) -> None:
         current_parameters = list(self.selected_values)
         i = self.sliders.index(change["owner"])
         current_parameters[i] = change["new"]
         self.selected_values = current_parameters
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Function that sets a predefined style on the widget.
 
@@ -5327,13 +5420,15 @@ class LinearModelParametersWidget(MenpoWidget):
         self.reset_button.button_style = "danger"
         self.plot_button.button_style = "primary"
 
-    def stop_animation(self):
+    def stop_animation(self) -> None:
         r"""
         Method that stops an active annotation.
         """
         self.please_stop = True
 
-    def add_variance_function(self, variance_function):
+    def add_variance_function(
+        self, variance_function: Callable[..., None] | None
+    ) -> None:
         r"""
         Method that adds a `variance_function()` to the `Variance` button of the
         widget. The given function is also stored in `self._variance_function`.
@@ -5348,7 +5443,7 @@ class LinearModelParametersWidget(MenpoWidget):
         if self._variance_function is not None:
             self.plot_button.on_click(self._variance_function)
 
-    def remove_variance_function(self):
+    def remove_variance_function(self) -> None:
         r"""
         Method that removes the current `self._variance_function()` from
         the `Variance` button of the widget and sets
@@ -5357,7 +5452,9 @@ class LinearModelParametersWidget(MenpoWidget):
         self.plot_button.on_click(self._variance_function, remove=True)
         self._variance_function = None
 
-    def replace_variance_function(self, variance_function):
+    def replace_variance_function(
+        self, variance_function: Callable[..., Any] | None
+    ) -> None:
         r"""
         Method that replaces the current `self._variance_function()` of the
         `Variance` button of the widget with the given `variance_function()`.
@@ -5376,14 +5473,14 @@ class LinearModelParametersWidget(MenpoWidget):
 
     def set_widget_state(
         self,
-        n_parameters=None,
-        params_str=None,
-        params_bounds=None,
-        params_step=None,
-        plot_variance_visible=True,
-        animation_step=0.5,
-        allow_callback=True,
-    ):
+        n_parameters: int | None = None,
+        params_str: str | None = None,
+        params_bounds: tuple[float, float] | None = None,
+        params_step: float | None = None,
+        plot_variance_visible: bool = True,
+        animation_step: float = 0.5,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget with a new set of options.
 
@@ -5592,14 +5689,14 @@ class CameraSnapshotWidget(MenpoWidget):
 
     def __init__(
         self,
-        canvas_width=640,
-        hd=True,
-        n_preview_windows=5,
-        preview_windows_margin=3,
-        render_function=None,
-        style="",
-        preview_style="",
-    ):
+        canvas_width: int = 640,
+        hd: bool = True,
+        n_preview_windows: int = 5,
+        preview_windows_margin: int = 3,
+        render_function: Callable[..., None] | None = None,
+        style: str = "",
+        preview_style: str = "",
+    ) -> None:
         # Check arguments
         if n_preview_windows < 4:
             n_preview_windows = 4
@@ -5682,19 +5779,19 @@ class CameraSnapshotWidget(MenpoWidget):
         self.n_preview_windows = n_preview_windows
 
         # Assign take screenshot callback
-        def take_snapshot(_):
+        def take_snapshot(_: Any) -> None:
             self.camera_wid.take_snapshot = not self.camera_wid.take_snapshot
 
         self.snapshot_but.on_click(take_snapshot)
 
         # Assign close callback
-        def close(_):
+        def close(_: Any) -> None:
             self.close()
 
         self.close_but.on_click(close)
 
         # Assign preview callback
-        def update_preview(_):
+        def update_preview(_: Any) -> None:
             self.selected_values = list(self.camera_wid.snapshots)
             # Convert image to bytes
             img = self.camera_wid.imageurl.encode("utf-8")
@@ -5720,7 +5817,7 @@ class CameraSnapshotWidget(MenpoWidget):
         self.camera_wid.observe(update_preview, names="imageurl", type="change")
 
         # Assign zoom resolution callback
-        def change_resolution(change):
+        def change_resolution(change: dict[str, Any]) -> None:
             self.camera_wid.canvas_width = int(canvas_width * change["new"])
             self.resolution_text.value = "{}W x {}H".format(
                 self.camera_wid.canvas_width, self.camera_wid.canvas_height
@@ -5731,7 +5828,7 @@ class CameraSnapshotWidget(MenpoWidget):
         )
 
         # Assign resolution text callback
-        def set_resolution_text(_):
+        def set_resolution_text(_: Any) -> None:
             self.resolution_text.value = "{}W x {}H".format(
                 self.camera_wid.canvas_width, self.camera_wid.canvas_height
             )
@@ -5758,7 +5855,7 @@ class CameraSnapshotWidget(MenpoWidget):
         # Set style
         self.predefined_style(style, preview_style)
 
-    def predefined_style(self, style, preview_style=""):
+    def predefined_style(self, style: str, preview_style: str = "") -> None:
         r"""
         Function that sets a predefined style on the widget.
 
@@ -5891,8 +5988,13 @@ class ResultOptionsWidget(MenpoWidget):
     """
 
     def __init__(
-        self, has_gt_shape, has_initial_shape, has_image, render_function=None, style=""
-    ):
+        self,
+        has_gt_shape: bool,
+        has_initial_shape: bool,
+        has_image: bool,
+        render_function: Callable[..., None] | None = None,
+        style: str = "",
+    ) -> None:
         # Initialise default options dictionary
         render_image = True if has_image else False
         default_options = {
@@ -5904,9 +6006,9 @@ class ResultOptionsWidget(MenpoWidget):
         }
 
         # Assign properties
-        self.has_gt_shape = None
-        self.has_initial_shape = None
-        self.has_image = None
+        self.has_gt_shape: bool | None = None
+        self.has_initial_shape: bool | None = None
+        self.has_image: bool | None = None
 
         # Create children
         self.mode = ipywidgets.RadioButtons(
@@ -5950,7 +6052,7 @@ class ResultOptionsWidget(MenpoWidget):
         # Set style
         self.predefined_style(style)
 
-    def _save_options(self, change):
+    def _save_options(self, change: dict[str, Any]) -> None:
         self.selected_values = {
             "render_initial_shape": (
                 "Initial" in self.shape_selection.selected_values
@@ -5965,7 +6067,7 @@ class ResultOptionsWidget(MenpoWidget):
             "subplots_enabled": self.mode.value,
         }
 
-    def add_callbacks(self):
+    def add_callbacks(self) -> None:
         r"""
         Function that adds the handler callback functions in all the widget
         components, which are necessary for the internal functionality.
@@ -5978,7 +6080,7 @@ class ResultOptionsWidget(MenpoWidget):
             self._save_options, names="selected_values", type="change"
         )
 
-    def remove_callbacks(self):
+    def remove_callbacks(self) -> None:
         r"""
         Function that removes all the internal handler callback functions.
         """
@@ -5990,7 +6092,7 @@ class ResultOptionsWidget(MenpoWidget):
             self._save_options, names="selected_values", type="change"
         )
 
-    def set_visibility(self):
+    def set_visibility(self) -> None:
         r"""
         Function that sets the visibility of the various components of the
         widget, depending on the properties of the current image object, i.e.
@@ -6004,7 +6106,7 @@ class ResultOptionsWidget(MenpoWidget):
         )
         self.render_image.layout.display = "flex" if self.has_image else "none"
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Function that sets a predefined style on the widget.
 
@@ -6026,8 +6128,12 @@ class ResultOptionsWidget(MenpoWidget):
         self.container.box_style = style
 
     def set_widget_state(
-        self, has_gt_shape, has_initial_shape, has_image, allow_callback=True
-    ):
+        self,
+        has_gt_shape: bool,
+        has_initial_shape: bool,
+        has_image: bool,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget.
 
@@ -6178,18 +6284,18 @@ class IterativeResultOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        has_gt_shape,
-        has_initial_shape,
-        has_image,
-        n_shapes,
-        has_costs,
-        render_function=None,
-        tab_update_function=None,
-        displacements_function=None,
-        errors_function=None,
-        costs_function=None,
-        style="",
-    ):
+        has_gt_shape: bool,
+        has_initial_shape: bool,
+        has_image: bool,
+        n_shapes: int | None,
+        has_costs: bool,
+        render_function: Callable[..., None] | None = None,
+        tab_update_function: Callable[..., None] | None = None,
+        displacements_function: Callable[..., None] | None = None,
+        errors_function: Callable[..., None] | None = None,
+        costs_function: Callable[..., None] | None = None,
+        style: str = "",
+    ) -> None:
         # Initialise default options dictionary
         render_image = True if has_image else False
         default_options = {
@@ -6201,10 +6307,10 @@ class IterativeResultOptionsWidget(MenpoWidget):
         }
 
         # Assign properties
-        self.has_gt_shape = None
-        self.has_initial_shape = None
-        self.has_image = None
-        self.n_shapes = -1
+        self.has_gt_shape: bool | None = None
+        self.has_initial_shape: bool | None = None
+        self.has_image: bool | None = None
+        self.n_shapes: int | None = -1
         self.tab_update_function = tab_update_function
 
         # Create result tab
@@ -6325,11 +6431,11 @@ class IterativeResultOptionsWidget(MenpoWidget):
         self._index_visibility({"new": "animation"})
 
         # Set callbacks
-        self._displacements_function = None
+        self._displacements_function: Callable[..., None] | None = None
         self.add_displacements_function(displacements_function)
-        self._errors_function = None
+        self._errors_function: Callable[..., None] | None = None
         self.add_errors_function(errors_function)
-        self._costs_function = None
+        self._costs_function: Callable[..., None] | None = None
         self.add_costs_function(costs_function)
 
         # Set values
@@ -6346,7 +6452,7 @@ class IterativeResultOptionsWidget(MenpoWidget):
         # Set style
         self.predefined_style(style)
 
-    def _index_visibility(self, change):
+    def _index_visibility(self, change: dict[str, Any]) -> None:
         self.index_animation.layout.display = (
             "flex" if change["new"] == "animation" else "none"
         )
@@ -6354,13 +6460,15 @@ class IterativeResultOptionsWidget(MenpoWidget):
             "flex" if change["new"] == "static" else "none"
         )
 
-    def _stop_animation(self, change):
+    def _stop_animation(self, change: dict[str, Any]) -> None:
         # Make sure that the animation gets stopped when the 'Static'
         # radiobutton or 'Final' tab is selected.
         if change["new"] in ["static", 0]:
             self.index_animation.stop_animation()
 
-    def add_displacements_function(self, displacements_function):
+    def add_displacements_function(
+        self, displacements_function: Callable[..., None] | None
+    ) -> None:
         r"""
         Method that adds the provided `displacements_function` as a callback
         handler to the `click` event of ``self.plot_displacements_button``. The
@@ -6378,7 +6486,7 @@ class IterativeResultOptionsWidget(MenpoWidget):
         if self._displacements_function is not None:
             self.plot_displacements_button.on_click(displacements_function)
 
-    def remove_displacements_function(self):
+    def remove_displacements_function(self) -> None:
         r"""
         Method that removes the current ``self._displacements_function`` as a
         callback handler to the `click` event of
@@ -6391,7 +6499,9 @@ class IterativeResultOptionsWidget(MenpoWidget):
             )
             self._displacements_function = None
 
-    def replace_displacements_function(self, displacements_function):
+    def replace_displacements_function(
+        self, displacements_function: Callable[..., Any] | None
+    ) -> None:
         r"""
         Method that replaces the current ``self._displacements_function`` with
         the given `displacements_function` as a callback handler to the `click`
@@ -6411,7 +6521,7 @@ class IterativeResultOptionsWidget(MenpoWidget):
         # add new function
         self.add_displacements_function(displacements_function)
 
-    def add_errors_function(self, errors_function):
+    def add_errors_function(self, errors_function: Callable[..., None] | None) -> None:
         r"""
         Method that adds the provided `errors_function` as a callback handler
         to the `click` event of ``self.plot_errors_button``. The given
@@ -6428,7 +6538,7 @@ class IterativeResultOptionsWidget(MenpoWidget):
         if self._errors_function is not None:
             self.plot_errors_button.on_click(errors_function)
 
-    def remove_errors_function(self):
+    def remove_errors_function(self) -> None:
         r"""
         Method that removes the current ``self._errors_function`` as a
         callback handler to the `click` event of ``self.plot_errors_button``
@@ -6438,7 +6548,9 @@ class IterativeResultOptionsWidget(MenpoWidget):
             self.plot_errors_button.on_click(self._errors_function, remove=True)
             self._errors_function = None
 
-    def replace_errors_function(self, errors_function):
+    def replace_errors_function(
+        self, errors_function: Callable[..., Any] | None
+    ) -> None:
         r"""
         Method that replaces the current ``self._errors_function`` with
         the given `errors_function` as a callback handler to the `click`
@@ -6457,7 +6569,7 @@ class IterativeResultOptionsWidget(MenpoWidget):
         # add new function
         self.add_errors_function(errors_function)
 
-    def add_costs_function(self, costs_function):
+    def add_costs_function(self, costs_function: Callable[..., None] | None) -> None:
         r"""
         Method that adds the provided `costs_function` as a callback handler
         to the `click` event of ``self.plot_costs_button``. The given
@@ -6474,7 +6586,7 @@ class IterativeResultOptionsWidget(MenpoWidget):
         if self._costs_function is not None:
             self.plot_costs_button.on_click(costs_function)
 
-    def remove_costs_function(self):
+    def remove_costs_function(self) -> None:
         r"""
         Method that removes the current ``self._costs_function`` as a callback
         handler to the `click` event of ``self.plot_costs_button`` and sets
@@ -6484,7 +6596,7 @@ class IterativeResultOptionsWidget(MenpoWidget):
             self.plot_costs_button.on_click(self._costs_function, remove=True)
             self._costs_function = None
 
-    def replace_costs_function(self, costs_function):
+    def replace_costs_function(self, costs_function: Callable[..., Any] | None) -> None:
         r"""
         Method that replaces the current ``self._costs_function`` with the
         given `costs_function` as a callback handler to the `click` event of
@@ -6503,7 +6615,7 @@ class IterativeResultOptionsWidget(MenpoWidget):
         # add new function
         self.add_costs_function(costs_function)
 
-    def _save_options(self, change):
+    def _save_options(self, change: dict[str, Any]) -> None:
         if self.result_iterations_tab.selected_index == 0 or self.n_shapes is None:
             # Result tab
             self.selected_values = {
@@ -6534,7 +6646,7 @@ class IterativeResultOptionsWidget(MenpoWidget):
                 "subplots_enabled": self.mode.value,
             }
 
-    def add_callbacks(self):
+    def add_callbacks(self) -> None:
         r"""
         Function that adds the handler callback functions in all the widget
         components, which are necessary for the internal functionality.
@@ -6557,7 +6669,7 @@ class IterativeResultOptionsWidget(MenpoWidget):
             self._save_options, names="selected_index", type="change"
         )
 
-    def remove_callbacks(self):
+    def remove_callbacks(self) -> None:
         r"""
         Function that removes all the internal handler callback functions.
         """
@@ -6579,7 +6691,7 @@ class IterativeResultOptionsWidget(MenpoWidget):
             self._save_options, names="selected_index", type="change"
         )
 
-    def set_visibility(self):
+    def set_visibility(self) -> None:
         r"""
         Function that sets the visibility of the various components of the
         widget, depending on the properties of the current image object, i.e.
@@ -6604,7 +6716,7 @@ class IterativeResultOptionsWidget(MenpoWidget):
             "inline" if self.n_shapes is None else "none"
         )
 
-    def predefined_style(self, style):
+    def predefined_style(self, style: str) -> None:
         r"""
         Function that sets a predefined style on the widget.
 
@@ -6631,13 +6743,13 @@ class IterativeResultOptionsWidget(MenpoWidget):
 
     def set_widget_state(
         self,
-        has_gt_shape,
-        has_initial_shape,
-        has_image,
-        n_shapes,
-        has_costs,
-        allow_callback=True,
-    ):
+        has_gt_shape: bool,
+        has_initial_shape: bool,
+        has_image: bool,
+        n_shapes: int | None,
+        has_costs: bool,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget with a new set of values.
 

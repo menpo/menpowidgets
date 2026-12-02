@@ -1,4 +1,11 @@
+from __future__ import annotations
+
+from typing import Any, TYPE_CHECKING
+
 from ipywidgets import Box, Layout
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class MenpoWidget(Box):
@@ -36,7 +43,13 @@ class MenpoWidget(Box):
         If ``None``, then nothing is added.
     """
 
-    def __init__(self, children, trait, trait_initial_value, render_function=None):
+    def __init__(
+        self,
+        children: list[Any],
+        trait: Callable[..., Any],
+        trait_initial_value: Any,
+        render_function: Callable[..., None] | None = None,
+    ) -> None:
         # Create box object
         super(MenpoWidget, self).__init__(children=children)
 
@@ -47,10 +60,10 @@ class MenpoWidget(Box):
         self.selected_values = trait_initial_value
 
         # Set render function
-        self._render_function = None
+        self._render_function: Callable[..., None] | None = None
         self.add_render_function(render_function)
 
-    def add_render_function(self, render_function):
+    def add_render_function(self, render_function: Callable[..., None] | None) -> None:
         r"""
         Method that adds the provided `render_function()` as a callback handler
         to the `selected_values` trait of the widget. The given function is
@@ -76,7 +89,7 @@ class MenpoWidget(Box):
         if self._render_function is not None:
             self.observe(self._render_function, names="selected_values", type="change")
 
-    def remove_render_function(self):
+    def remove_render_function(self) -> None:
         r"""
         Method that removes the current `self._render_function()` as a callback
         handler to the `selected_values` trait of the widget and sets
@@ -88,7 +101,9 @@ class MenpoWidget(Box):
             )
             self._render_function = None
 
-    def replace_render_function(self, render_function):
+    def replace_render_function(
+        self, render_function: Callable[..., None] | None
+    ) -> None:
         r"""
         Method that replaces the current `self._render_function()` with the
         given `render_function()` as a callback handler to the `selected_values`
@@ -116,7 +131,9 @@ class MenpoWidget(Box):
         # add new function
         self.add_render_function(render_function)
 
-    def call_render_function(self, old_value, new_value, type_value="change"):
+    def call_render_function(
+        self, old_value: Any, new_value: Any, type_value: str = "change"
+    ) -> None:
         r"""
         Method that calls the existing `render_function()` callback handler.
 

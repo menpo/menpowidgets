@@ -29,7 +29,7 @@ Source = "https://github.com/menpo/menpowidgets"
 Documentation = "https://menpowidgets.readthedocs.io/en/stable/"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-mock>=3", "ruff"]
+dev = ["pytest>=8", "pytest-mock>=3", "ruff", "mypy", "scipy-stubs"]
 
 [tool.setuptools.packages.find]
 include = ["menpowidgets*"]
@@ -54,3 +54,31 @@ extend-exclude = ["docs", "menpowidgets/_version.py", "notebooks"]
 select = ["E9", "F"]
 # the package namespaces re-export names from __init__ files, some via star imports
 ignore = ["F401", "F403", "F405", "F841"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["menpowidgets"]
+# the tests build odd arguments on purpose
+exclude = ["/test/", "_test\\.py$"]
+# look inside functions that have no annotations too
+check_untyped_defs = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+# the library is fully annotated: a new function without annotations fails the check
+module = ["menpowidgets", "menpowidgets.*"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+
+[[tool.mypy.overrides]]
+# menpo ships its types from 0.13 (py.typed); until then mypy is pointed at its source
+module = ["menpo", "menpo.*"]
+follow_untyped_imports = true
+
+[[tool.mypy.overrides]]
+module = ["ipywidgets", "ipywidgets.*", "ipyevents", "ipyevents.*", "anywidget", "anywidget.*", "IPython", "IPython.*", "traitlets", "traitlets.*", "menpofit", "menpofit.*", "menpo3d", "menpo3d.*", "matplotlib", "matplotlib.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["menpowidgets._version"]
+ignore_errors = true

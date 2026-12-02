@@ -1,5 +1,7 @@
 """The menpofit visualisations, on tiny models (six greyscale 60 x 43 images, 5 x 5 patches)."""
 
+from __future__ import annotations
+
 import pytest
 
 pytest.importorskip("menpofit")

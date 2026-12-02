@@ -1,5 +1,7 @@
 """Every visualisation: create it and poke each visible control (see helpers.py)."""
 
+from __future__ import annotations
+
 import numpy as np
 import pytest
 

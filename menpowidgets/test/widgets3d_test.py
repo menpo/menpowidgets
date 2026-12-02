@@ -1,5 +1,7 @@
 """The 3D widgets, which draw with menpo3d's moderngl viewer (needs menpo3d 1.0 and an OpenGL context)."""
 
+from __future__ import annotations
+
 import numpy as np
 import pytest
 

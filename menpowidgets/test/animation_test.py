@@ -1,5 +1,7 @@
 """The Play loops run as tasks on the event loop, so Pause and Stop work while they run."""
 
+from __future__ import annotations
+
 import asyncio
 
 from menpowidgets.options import AnimationOptionsWidget, LinearModelParametersWidget
