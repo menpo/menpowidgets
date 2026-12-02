@@ -1,3 +1,9 @@
+from __future__ import annotations
+
+from typing import Any, TYPE_CHECKING, cast
+
+from collections.abc import Callable, Sequence
+
 from collections import OrderedDict
 from collections.abc import Sized
 
@@ -14,6 +20,7 @@ from menpo.image.base import _convert_patches_list_to_single_array
 from menpo.shape import TriMesh, ColouredTriMesh, TexturedTriMesh
 from menpo.visualize import print_dynamic
 from menpo.landmark import LandmarkManager
+from menpo.model import PCAModel
 
 from .options import (
     RendererOptionsWidget,
@@ -44,8 +51,46 @@ from .utils import (
 from .checks import check_n_parameters
 from .style import map_styles_to_hex_colours
 
+if TYPE_CHECKING:
+    from numpy.typing import NDArray
+    from menpo.image.base import Image
+    from menpo.landmark.base import LandmarkManager
+    from menpo.shape.pointcloud import PointCloud
+    from menpo.visualize.viewmatplotlib import MatplotlibRenderer
+    from pathlib import Path
 
-def menpowidgets_src_dir_path():
+
+def _shape_mean(model: PCAModel) -> PointCloud:
+    r"""The mean of a shape model (``PCAModel.mean`` is typed as a vectorizable)."""
+    return cast("PointCloud", model.mean())
+
+
+def _shape_instance(model: PCAModel, weights: Any) -> PointCloud:
+    r"""An instance of a shape model (``PCAModel.instance`` is typed as a vectorizable)."""
+    return cast("PointCloud", model.instance(weights))
+
+
+def _image_mean(model: PCAModel) -> Image:
+    r"""The mean of an appearance model (``PCAModel.mean`` is typed as a vectorizable)."""
+    return cast("Image", model.mean())
+
+
+def _image_instance(model: PCAModel, weights: Any) -> Image:
+    r"""An instance of an appearance model (``PCAModel.instance`` is typed as a vectorizable)."""
+    return cast("Image", model.instance(weights))
+
+
+def style_colour(style: str) -> str:
+    r"""
+    The hex colour of a known widget style (``'success'``, ``'info'``,
+    ``'warning'``, ``'danger'`` or ``'primary'``).
+    """
+    colour = map_styles_to_hex_colours(style)
+    assert colour is not None, f"unknown style {style!r}"
+    return colour
+
+
+def menpowidgets_src_dir_path() -> Path:
     r"""
     The path to the top of the menpowidgets package.
 
@@ -64,8 +109,11 @@ def menpowidgets_src_dir_path():
 
 
 def visualize_shapes_2d(
-    shapes, figure_size=(7, 7), browser_style="buttons", custom_info_callback=None
-):
+    shapes: PointCloud | Sequence[PointCloud],
+    figure_size: tuple[float, float] = (7, 7),
+    browser_style: str = "buttons",
+    custom_info_callback: Callable[[PointCloud], Sequence[str]] | None = None,
+) -> None:
     r"""
     Widget that allows browsing through a `list` of
     2D shapes. The supported objects are:
@@ -128,12 +176,12 @@ def visualize_shapes_2d(
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # Get selected shape index
         i = shape_number_wid.selected_values if n_shapes > 1 else 0
 
         # Create options dictionary
-        options = dict()
+        options: dict[str, Any] = {}
         options.update(shape_options_wid.selected_values["lines"])
         options.update(shape_options_wid.selected_values["markers"])
         options["image_view"] = shape_options_wid.selected_values["image_view"]
@@ -152,7 +200,7 @@ def visualize_shapes_2d(
             marker_face_colour = []
             marker_edge_colour = []
             for lbl in options["with_labels"]:
-                idx = shapes[i].labels.index(lbl)
+                idx = shapes[i].labels.index(lbl)  # type: ignore[attr-defined]  # labelled shapes only, checked with hasattr
                 line_colour.append(options["line_colour"][idx])
                 marker_face_colour.append(options["marker_face_colour"][idx])
                 marker_edge_colour.append(options["marker_edge_colour"][idx])
@@ -187,7 +235,10 @@ def visualize_shapes_2d(
         update_info(shapes[i], custom_info_callback=custom_info_callback)
 
     # Define function that updates the info text
-    def update_info(shape, custom_info_callback=None):
+    def update_info(
+        shape: PointCloud,
+        custom_info_callback: Callable[[PointCloud], Sequence[str]] | None = None,
+    ) -> None:
         min_b, max_b = shape.bounds()
         rang = shape.range()
         cm = shape.centre()
@@ -229,7 +280,7 @@ def visualize_shapes_2d(
 
     # Group widgets
     # Define function that updates options' widgets state
-    def update_widgets(change):
+    def update_widgets(change: dict[str, Any]) -> None:
         # Get current shape and check if it has labels
         i = change["new"]
         labels = None
@@ -270,7 +321,7 @@ def visualize_shapes_2d(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -282,11 +333,11 @@ def visualize_shapes_2d(
 
 
 def visualize_shapes_3d(
-    shapes,
-    browser_style="buttons",
-    custom_info_callback=None,
-    per_shape_camera=False,
-):
+    shapes: PointCloud | Sequence[PointCloud],
+    browser_style: str = "buttons",
+    custom_info_callback: Callable[[PointCloud], Sequence[str]] | None = None,
+    per_shape_camera: bool = False,
+) -> None:
     r"""
     Widget that allows browsing through a `list` of
     3D shapes. The supported objects are:
@@ -341,7 +392,7 @@ def visualize_shapes_3d(
     camera = PerItemCamera(per_shape_camera)
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         camera.leave(save_figure_wid.renderer.figure)
         save_figure_wid.renderer.clear_figure()
 
@@ -352,7 +403,7 @@ def visualize_shapes_3d(
         update_info(shapes[i], custom_info_callback=custom_info_callback)
 
         # Create options dictionary
-        options = dict()
+        options: dict[str, Any] = {}
         if isinstance(shapes[i], TriMesh):
             # Note that 3D TriMesh has a totally different set of options
             # compared to any other PointCloud or PointGraph. However, in order
@@ -394,7 +445,7 @@ def visualize_shapes_3d(
                 line_colour = []
                 marker_colour = []
                 for lbl in options["with_labels"]:
-                    idx = shapes[i].labels.index(lbl)
+                    idx = shapes[i].labels.index(lbl)  # type: ignore[attr-defined]  # labelled shapes only, checked with hasattr
                     line_colour.append(options["line_colour"][idx])
                     marker_colour.append(options["marker_colour"][idx])
                 options["line_colour"] = line_colour
@@ -420,7 +471,10 @@ def visualize_shapes_3d(
         output.append_display_data(save_figure_wid.renderer.figure)
 
     # Define function that updates the info text
-    def update_info(shape, custom_info_callback=None):
+    def update_info(
+        shape: PointCloud,
+        custom_info_callback: Callable[[PointCloud], Sequence[str]] | None = None,
+    ) -> None:
         min_b, max_b = shape.bounds()
         rang = shape.range()
         cm = shape.centre()
@@ -462,7 +516,7 @@ def visualize_shapes_3d(
     # Group widgets
     if n_shapes > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             # Get current shape and check if it has labels
             i = change["new"]
             labels = None
@@ -506,7 +560,7 @@ def visualize_shapes_3d(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -519,8 +573,11 @@ def visualize_shapes_3d(
 
 
 def visualize_landmarks_2d(
-    landmarks, figure_size=(7, 7), browser_style="buttons", custom_info_callback=None
-):
+    landmarks: LandmarkManager | Sequence[LandmarkManager],
+    figure_size: tuple[float, float] = (7, 7),
+    browser_style: str = "buttons",
+    custom_info_callback: Callable[[PointCloud], Sequence[str]] | None = None,
+) -> None:
     r"""
     Widget that allows browsing through a `list` of
     `menpo.landmark.LandmarkManager` (or subclass) objects. The landmark
@@ -547,11 +604,12 @@ def visualize_landmarks_2d(
         you come back to it.
     """
     # Make sure that landmarks is a list even with one landmark manager member
-    if isinstance(landmarks, LandmarkManager):
-        landmarks = [landmarks]
+    landmarks_list = (
+        [landmarks] if isinstance(landmarks, LandmarkManager) else landmarks
+    )
 
     # Get the number of landmark managers
-    n_landmarks = len(landmarks)
+    n_landmarks = len(landmarks_list)
 
     # Define the styling options
     main_style = "info"
@@ -559,17 +617,17 @@ def visualize_landmarks_2d(
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # get selected index and selected group
         i = landmark_number_wid.selected_values if n_landmarks > 1 else 0
         g = landmark_options_wid.selected_values["landmarks"]["group"]
 
         if landmark_options_wid.selected_values["landmarks"]["render_landmarks"]:
             # get shape
-            shape = landmarks[i][g]
+            shape = landmarks_list[i][g]
 
             # Create options dictionary
-            options = dict()
+            options: dict[str, Any] = {}
             options.update(landmark_options_wid.selected_values["lines"])
             options.update(landmark_options_wid.selected_values["markers"])
             options["image_view"] = landmark_options_wid.selected_values["image_view"]
@@ -624,10 +682,14 @@ def visualize_landmarks_2d(
             output.clear_output()
 
         # update info text widget
-        update_info(landmarks[i], g, custom_info_callback=custom_info_callback)
+        update_info(landmarks_list[i], g, custom_info_callback=custom_info_callback)
 
     # Define function that updates the info text
-    def update_info(landmarks, group, custom_info_callback=None):
+    def update_info(
+        landmarks: LandmarkManager,
+        group: str,
+        custom_info_callback: Callable[[PointCloud], Sequence[str]] | None = None,
+    ) -> None:
         if group is not None:
             min_b, max_b = landmarks[group].bounds()
             rang = landmarks[group].range()
@@ -653,7 +715,7 @@ def visualize_landmarks_2d(
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     # Create widgets
-    groups_keys, labels_keys = extract_group_labels_from_landmarks(landmarks[0])
+    groups_keys, labels_keys = extract_group_labels_from_landmarks(landmarks_list[0])
     first_label = labels_keys[0] if labels_keys else None
     landmark_options_wid = LandmarkOptionsWidget(
         group_keys=groups_keys,
@@ -674,10 +736,10 @@ def visualize_landmarks_2d(
     # Group widgets
     if n_landmarks > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             # Get new groups and labels
             i = landmark_number_wid.selected_values
-            g_keys, l_keys = extract_group_labels_from_landmarks(landmarks[i])
+            g_keys, l_keys = extract_group_labels_from_landmarks(landmarks_list[i])
 
             # Update landmarks options
             landmark_options_wid.set_widget_state(
@@ -718,7 +780,7 @@ def visualize_landmarks_2d(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -730,11 +792,11 @@ def visualize_landmarks_2d(
 
 
 def visualize_landmarks_3d(
-    landmarks,
-    browser_style="buttons",
-    custom_info_callback=None,
-    per_landmarks_camera=False,
-):
+    landmarks: LandmarkManager | Sequence[LandmarkManager],
+    browser_style: str = "buttons",
+    custom_info_callback: Callable[[PointCloud], Sequence[str]] | None = None,
+    per_landmarks_camera: bool = False,
+) -> None:
     r"""
     Widget that allows browsing through a `list` of
     `menpo.landmark.LandmarkManager` (or subclass) objects. The landmark
@@ -754,11 +816,12 @@ def visualize_landmarks_3d(
         Each custom message will be printed in a separate line.
     """
     # Make sure that landmarks is a list even with one landmark manager member
-    if not isinstance(landmarks, list):
-        landmarks = [landmarks]
+    landmarks_list: Sequence[LandmarkManager] = (
+        [landmarks] if isinstance(landmarks, LandmarkManager) else landmarks
+    )
 
     # Get the number of landmark managers
-    n_landmarks = len(landmarks)
+    n_landmarks = len(landmarks_list)
 
     # Define the styling options
     main_style = "info"
@@ -767,7 +830,7 @@ def visualize_landmarks_3d(
     camera = PerItemCamera(per_landmarks_camera)
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         camera.leave(save_figure_wid.renderer.figure)
         save_figure_wid.renderer.clear_figure()
 
@@ -776,13 +839,13 @@ def visualize_landmarks_3d(
         g = landmark_options_wid.selected_values["landmarks"]["group"]
 
         # update info text widget
-        update_info(landmarks[i], g, custom_info_callback=custom_info_callback)
+        update_info(landmarks_list[i], g, custom_info_callback=custom_info_callback)
 
         if landmark_options_wid.selected_values["landmarks"]["render_landmarks"]:
             # get shape
-            shape = landmarks[i][g]
+            shape = landmarks_list[i][g]
 
-            options = dict()
+            options: dict[str, Any] = {}
             if isinstance(shape, TriMesh):
                 # Note that 3D TriMesh has a totally different set of options
                 # compared to any other PointCloud or PointGraph. However, in
@@ -852,7 +915,11 @@ def visualize_landmarks_3d(
             output.clear_output()
 
     # Define function that updates the info text
-    def update_info(landmarks, group, custom_info_callback=None):
+    def update_info(
+        landmarks: LandmarkManager,
+        group: str,
+        custom_info_callback: Callable[[PointCloud], Sequence[str]] | None = None,
+    ) -> None:
         if group is not None:
             min_b, max_b = landmarks[group].bounds()
             rang = landmarks[group].range()
@@ -883,7 +950,7 @@ def visualize_landmarks_3d(
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     # Create widgets
-    groups_keys, labels_keys = extract_group_labels_from_landmarks(landmarks[0])
+    groups_keys, labels_keys = extract_group_labels_from_landmarks(landmarks_list[0])
     first_label = labels_keys[0] if labels_keys else None
     landmark_options_wid = LandmarkOptionsWidget(
         group_keys=groups_keys,
@@ -902,10 +969,10 @@ def visualize_landmarks_3d(
     # Group widgets
     if n_landmarks > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             # Get new groups and labels
             i = landmark_number_wid.selected_values
-            g_keys, l_keys = extract_group_labels_from_landmarks(landmarks[i])
+            g_keys, l_keys = extract_group_labels_from_landmarks(landmarks_list[i])
 
             # Update landmarks options
             landmark_options_wid.set_widget_state(
@@ -946,7 +1013,7 @@ def visualize_landmarks_3d(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -959,11 +1026,11 @@ def visualize_landmarks_3d(
 
 
 def visualize_meshes_3d(
-    meshes,
-    browser_style="buttons",
-    custom_info_callback=None,
-    per_mesh_camera=False,
-):
+    meshes: TriMesh | Sequence[TriMesh],
+    browser_style: str = "buttons",
+    custom_info_callback: Callable[[TriMesh], Sequence[str]] | None = None,
+    per_mesh_camera: bool = False,
+) -> None:
     r"""
     Widget that allows browsing through a `list` of 3D meshes. The supported
     objects are:
@@ -1021,7 +1088,7 @@ def visualize_meshes_3d(
 
     # Define render function
     @output.capture(clear_output=True, wait=True)
-    def render_function(_):
+    def render_function(_: Any) -> None:
         # Remember the view of the mesh being left
         camera.leave(save_figure_wid.renderer.figure)
 
@@ -1050,7 +1117,10 @@ def visualize_meshes_3d(
         output.append_display_data(save_figure_wid.renderer.figure)
 
     # Define function that updates the info text
-    def update_info(mesh, custom_info_callback=None):
+    def update_info(
+        mesh: TriMesh,
+        custom_info_callback: Callable[[TriMesh], Sequence[str]] | None = None,
+    ) -> None:
         min_b, max_b = mesh.bounds()
         rang = mesh.range()
         cm = mesh.centre()
@@ -1088,7 +1158,7 @@ def visualize_meshes_3d(
     # Group widgets
     if n_meshes > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             i = change["new"]
 
             # Update shape options
@@ -1132,7 +1202,7 @@ def visualize_meshes_3d(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -1145,8 +1215,11 @@ def visualize_meshes_3d(
 
 
 def visualize_images(
-    images, figure_size=(7, 7), browser_style="buttons", custom_info_callback=None
-):
+    images: Image | Sequence[Image],
+    figure_size: tuple[float, float] = (7, 7),
+    browser_style: str = "buttons",
+    custom_info_callback: Callable[[Image], Sequence[str]] | None = None,
+) -> None:
     r"""
     Widget that allows browsing through a `list` of `menpo.image.Image` (or
     subclass) objects. The images can have a combination of different
@@ -1180,7 +1253,7 @@ def visualize_images(
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # get selected index and selected group
         i = image_number_wid.selected_values if n_images > 1 else 0
         g = landmark_options_wid.selected_values["landmarks"]["group"]
@@ -1189,7 +1262,7 @@ def visualize_images(
         image_is_masked = isinstance(images[i], MaskedImage)
 
         # Create options dictionary
-        options = dict()
+        options: dict[str, Any] = {}
         options.update(landmark_options_wid.selected_values["lines"])
         options.update(landmark_options_wid.selected_values["markers"])
         options.update(renderer_options_wid.selected_values["numbering_matplotlib"])
@@ -1206,7 +1279,7 @@ def visualize_images(
             marker_face_colour = []
             marker_edge_colour = []
             for lbl in options["with_labels"]:
-                id = images[i].landmarks[g].labels.index(lbl)
+                id = images[i].landmarks[g].labels.index(lbl)  # type: ignore[union-attr]  # labelled groups only, checked with hasattr
                 line_colour.append(options["line_colour"][id])
                 marker_face_colour.append(options["marker_face_colour"][id])
                 marker_edge_colour.append(options["marker_edge_colour"][id])
@@ -1241,7 +1314,12 @@ def visualize_images(
         )
 
     # Define function that updates the info text
-    def update_info(img, image_is_masked, group, custom_info_callback=None):
+    def update_info(
+        img: Image,
+        image_is_masked: bool,
+        group: str | None,
+        custom_info_callback: Callable[[Image], Sequence[str]] | None = None,
+    ) -> None:
         # Prepare masked (or non-masked) string
         masked_str = "Masked Image" if image_is_masked else "Image"
         # Get image path, if available
@@ -1254,6 +1332,7 @@ def visualize_images(
             "> Path: '{}'".format(path_str),
         ]
         if image_is_masked:
+            assert isinstance(img, MaskedImage)  # flag computed from the type
             text_per_line.append(
                 "> {} masked pixels (attached mask {:.1%} true)".format(
                     img.n_true_pixels(), img.mask.proportion_true()
@@ -1298,7 +1377,7 @@ def visualize_images(
     save_figure_wid = SaveMatplotlibFigureOptionsWidget()
 
     # Define function that updates options' widgets state
-    def update_widgets(change):
+    def update_widgets(change: dict[str, Any]) -> None:
         # Get new groups and labels, then update landmark options
         i = image_number_wid.selected_values
         g_keys, l_keys = extract_groups_labels_from_image(images[i])
@@ -1351,7 +1430,7 @@ def visualize_images(
     output.layout.align_self = "center"
     wid = ipywidgets.VBox([header_wid, options_box, output])
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -1363,12 +1442,12 @@ def visualize_images(
 
 
 def visualize_patches(
-    patches,
-    patch_centers,
-    figure_size=(7, 7),
-    browser_style="buttons",
-    custom_info_callback=None,
-):
+    patches: Any,  # an ndarray or list of Image, or a list of those
+    patch_centers: PointCloud | list[PointCloud],
+    figure_size: tuple[float, float] = (7, 7),
+    browser_style: str = "buttons",
+    custom_info_callback: Callable[[Any], Sequence[str]] | None = None,
+) -> None:
     r"""
     Widget that allows browsing through a `list` of patch-based images.
 
@@ -1433,12 +1512,12 @@ def visualize_patches(
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # get selected index
         i = image_number_wid.selected_values if n_patches > 1 else 0
 
         # Create options dictionary
-        options = dict()
+        options: dict[str, Any] = {}
         options.update(shape_options_wid.selected_values["lines"])
         options.update(shape_options_wid.selected_values["markers"])
         options.update(renderer_options_wid.selected_values["numbering_matplotlib"])
@@ -1470,7 +1549,10 @@ def visualize_patches(
         update_info(patches[i], custom_info_callback=custom_info_callback)
 
     # Define function that updates the info text
-    def update_info(ptchs, custom_info_callback=None):
+    def update_info(
+        ptchs: Any,
+        custom_info_callback: Callable[[Any], Sequence[str]] | None = None,
+    ) -> None:
         text_per_line = [
             "> Patch-Based Image with {} patche{} and {} offset{}.".format(
                 ptchs.shape[0],
@@ -1520,7 +1602,7 @@ def visualize_patches(
     # Group widgets
     if n_patches > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             # Selected object
             i = image_number_wid.selected_values
 
@@ -1579,7 +1661,7 @@ def visualize_patches(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -1590,7 +1672,12 @@ def visualize_patches(
     render_function({})
 
 
-def plot_graph(x_axis, y_axis, legend_entries=None, figure_size=(9, 5)):
+def plot_graph(
+    x_axis: Sequence[float],
+    y_axis: Sequence[Sequence[float]],
+    legend_entries: list[str] | None = None,
+    figure_size: tuple[float, float] = (9, 5),
+) -> None:
     r"""
     Widget that allows plotting various curves in a graph.
 
@@ -1625,7 +1712,7 @@ def plot_graph(x_axis, y_axis, legend_entries=None, figure_size=(9, 5)):
         legend_entries = ["curve {}".format(i) for i in range(n_curves)]
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # plot with selected options
         opts = plot_wid.selected_values.copy()
         new_figure_size = (
@@ -1669,7 +1756,7 @@ def plot_graph(x_axis, y_axis, legend_entries=None, figure_size=(9, 5)):
     output.layout.align_self = "center"
     wid = ipywidgets.HBox([logo, plot_wid, output])
     wid.box_style = main_style
-    wid.layout.border = "2px solid" + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid" + style_colour(main_style)
     plot_wid.container.border = "0px"
     final_box = ipywidgets.Box([wid])
     final_box.layout.display = "flex"
@@ -1679,7 +1766,7 @@ def plot_graph(x_axis, y_axis, legend_entries=None, figure_size=(9, 5)):
     render_function({})
 
 
-def save_matplotlib_figure(renderer):
+def save_matplotlib_figure(renderer: MatplotlibRenderer) -> None:
     r"""
     Widget that allows to save a figure, which was generated with Matplotlib,
     to file.
@@ -1703,7 +1790,7 @@ def save_matplotlib_figure(renderer):
     ipydisplay.display(wid)
 
 
-def save_3d_figure(renderer):
+def save_3d_figure(renderer: Any) -> None:  # menpo3d.visualize.Renderer3d
     r"""
     Widget that allows to save a figure, which was generated with menpo3d's
     3D viewer, to file.
@@ -1728,12 +1815,12 @@ def save_3d_figure(renderer):
 
 
 def visualize_shape_model_2d(
-    shape_model,
-    n_parameters=5,
-    mode="multiple",
-    parameters_bounds=(-3.0, 3.0),
-    figure_size=(7, 7),
-):
+    shape_model: PCAModel | Sequence[PCAModel],
+    n_parameters: int | Sequence[int | None] | None = 5,
+    mode: str = "multiple",
+    parameters_bounds: tuple[float, float] = (-3.0, 3.0),
+    figure_size: tuple[float, float] = (7, 7),
+) -> None:
     r"""
     Widget that allows the dynamic visualization of a multi-scale linear
     statistical 2D shape model.
@@ -1760,27 +1847,28 @@ def visualize_shape_model_2d(
     """
     from menpo.visualize.viewmatplotlib import _set_axes_options, _parse_axes_limits
 
-    # Make sure that shape_model is a list even with one member
-    if not isinstance(shape_model, list):
-        shape_model = [shape_model]
+    # Make sure that shape_models is a list even with one member
+    shape_models: Sequence[PCAModel] = (
+        [shape_model] if isinstance(shape_model, PCAModel) else shape_model
+    )
 
     # Get the number of levels (i.e. number of shape models)
-    n_levels = len(shape_model)
+    n_levels = len(shape_models)
 
     # Define the styling options
     main_style = "warning"
 
     # Get the maximum number of components per level
-    max_n_params = [n_components_in_use(sp) for sp in shape_model]
+    max_n_params = [n_components_in_use(sp) for sp in shape_models]
 
-    # Check the given number of parameters (the returned n_parameters is a list
+    # Check the given number of parameters (the returned list has one entry per level; it is
     # of len n_scales)
-    n_parameters = check_n_parameters(n_parameters, n_levels, max_n_params)
+    n_parameters_per_level = check_n_parameters(n_parameters, n_levels, max_n_params)
 
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # Get selected level
         level = 0
         if n_levels > 1:
@@ -1788,13 +1876,13 @@ def visualize_shape_model_2d(
 
         # Compute weights
         parameters = model_parameters_wid.selected_values
-        weights = parameters * shape_model[level].eigenvalues[: len(parameters)] ** 0.5
+        weights = parameters * shape_models[level].eigenvalues[: len(parameters)] ** 0.5
 
         # Get the mean
-        mean = shape_model[level].mean()
+        mean = _shape_mean(shape_models[level])
 
         # Create options dictionary
-        options = dict()
+        options: dict[str, Any] = {}
         options.update(shape_options_wid.selected_values["lines"])
         options.update(shape_options_wid.selected_values["markers"])
         options["image_view"] = shape_options_wid.selected_values["image_view"]
@@ -1837,7 +1925,7 @@ def visualize_shape_model_2d(
         if mode_wid.value == 1:
             # Deformation mode
             # Compute instance
-            instance = shape_model[level].instance(weights)
+            instance = _shape_instance(shape_models[level], weights)
 
             # Render mean shape
             if mean_wid.selected_values:
@@ -1871,8 +1959,8 @@ def visualize_shape_model_2d(
         else:
             # Vectors mode
             # Compute instance
-            instance_lower = shape_model[level].instance([-p for p in weights])
-            instance_upper = shape_model[level].instance(weights)
+            instance_lower = _shape_instance(shape_models[level], [-p for p in weights])
+            instance_upper = _shape_instance(shape_models[level], weights)
 
             # Render mean shape
             save_figure_wid.renderer = mean.view(
@@ -1946,23 +2034,26 @@ def visualize_shape_model_2d(
         update_info(level, instance_range)
 
     # Define function that updates the info text
-    def update_info(level, instance_range):
+    def update_info(level: int, instance_range: Sequence[float] | NDArray[Any]) -> None:
         text_per_line = [
             "> Level {} out of {}".format(level + 1, n_levels),
-            "> {} components in total".format(shape_model[level].n_components),
-            "> {} components in use".format(n_components_in_use(shape_model[level])),
-            "> {:.1f}% variance kept".format(shape_model[level].variance_ratio() * 100),
+            "> {} components in total".format(shape_models[level].n_components),
+            "> {} components in use".format(n_components_in_use(shape_models[level])),
+            "> {:.1f}% variance kept".format(
+                shape_models[level].variance_ratio() * 100
+            ),
             "> Instance range: {:.1f} x {:.1f}".format(
                 instance_range[0], instance_range[1]
             ),
             "> {} landmark points, {} features".format(
-                shape_model[level].mean().n_points, shape_model[level].n_features
+                _shape_mean(shape_models[level]).n_points,
+                shape_models[level].n_features,
             ),
         ]
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     @output.capture(clear_output=True, wait=True)
-    def plot_variance(name):
+    def plot_variance(name: str) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -1972,11 +2063,13 @@ def visualize_shape_model_2d(
             renderer_options_wid.selected_values["zoom_one"] * 3,
         )
         plt.subplot(121)
-        save_figure_wid.renderer = shape_model[level].plot_eigenvalues_ratio(
+        save_figure_wid.renderer = shape_models[level].plot_eigenvalues_ratio(
             figure_id=save_figure_wid.renderer.figure_id, new_figure=False
         )
         plt.subplot(122)
-        save_figure_wid.renderer = shape_model[level].plot_eigenvalues_cumulative_ratio(
+        save_figure_wid.renderer = shape_models[
+            level
+        ].plot_eigenvalues_cumulative_ratio(
             figure_id=save_figure_wid.renderer.figure_id,
             new_figure=False,
             figure_size=new_figure_size,
@@ -2000,7 +2093,7 @@ def visualize_shape_model_2d(
     mean_wid.observe(render_function, names="selected_values", type="change")
 
     # Function that controls mean shape checkbox visibility
-    def mean_visible(change):
+    def mean_visible(change: dict[str, Any]) -> None:
         if change["new"] == 1:
             mean_wid.button_wid.disabled = False
         else:
@@ -2009,7 +2102,7 @@ def visualize_shape_model_2d(
 
     mode_wid.observe(mean_visible, names="value", type="change")
     model_parameters_wid = LinearModelParametersWidget(
-        n_parameters[0],
+        n_parameters_per_level[0],
         render_function,
         params_str="Parameter ",
         mode=mode,
@@ -2023,8 +2116,8 @@ def visualize_shape_model_2d(
         continuous_update=True,
     )
     labels = None
-    if hasattr(shape_model[0].mean(), "labels"):
-        labels = shape_model[0].mean().labels
+    if hasattr(_shape_mean(shape_models[0]), "labels"):
+        labels = _shape_mean(shape_models[0]).labels  # type: ignore[attr-defined]  # labelled shapes only, checked with hasattr
     shape_options_wid = Shape2DOptionsWidget(
         labels=labels, render_function=render_function
     )
@@ -2041,9 +2134,9 @@ def visualize_shape_model_2d(
     # Group widgets
     if n_levels > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             model_parameters_wid.set_widget_state(
-                n_parameters=n_parameters[change["new"]],
+                n_parameters=n_parameters_per_level[change["new"]],
                 params_str="Parameter ",
                 allow_callback=True,
             )
@@ -2090,7 +2183,7 @@ def visualize_shape_model_2d(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -2102,8 +2195,11 @@ def visualize_shape_model_2d(
 
 
 def visualize_shape_model_3d(
-    shape_model, n_parameters=5, mode="multiple", parameters_bounds=(-15.0, 15.0)
-):
+    shape_model: PCAModel | Sequence[PCAModel],
+    n_parameters: int | Sequence[int | None] | None = 5,
+    mode: str = "multiple",
+    parameters_bounds: tuple[float, float] = (-15.0, 15.0),
+) -> None:
     r"""
     Widget that allows the dynamic visualization of a multi-scale linear
     statistical 3D shape model.
@@ -2127,29 +2223,30 @@ def visualize_shape_model_3d(
         The minimum and maximum bounds, in std units, for the sliders.
     """
     # Make sure that shape_model is a list even with one member
-    if not isinstance(shape_model, list):
-        shape_model = [shape_model]
+    shape_models: Sequence[PCAModel] = (
+        [shape_model] if isinstance(shape_model, PCAModel) else shape_model
+    )
 
     # Get the number of levels (i.e. number of shape models)
-    n_levels = len(shape_model)
+    n_levels = len(shape_models)
 
     # Check if the model is TriMesh or any other 3D shape class
-    is_trimesh = isinstance(shape_model[0].template_instance, TriMesh)
+    is_trimesh = isinstance(shape_models[0].template_instance, TriMesh)
 
     # Define the styling options
     main_style = "warning"
 
     # Get the maximum number of components per level
-    max_n_params = [n_components_in_use(sp) for sp in shape_model]
+    max_n_params = [n_components_in_use(sp) for sp in shape_models]
 
-    # Check the given number of parameters (the returned n_parameters is a list
+    # Check the given number of parameters (the returned list has one entry per level; it is
     # of len n_scales)
-    n_parameters = check_n_parameters(n_parameters, n_levels, max_n_params)
+    n_parameters_per_level = check_n_parameters(n_parameters, n_levels, max_n_params)
 
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         save_figure_wid.renderer.clear_figure()
 
         # Get selected level
@@ -2159,13 +2256,13 @@ def visualize_shape_model_3d(
 
         # Compute weights
         parameters = model_parameters_wid.selected_values
-        weights = parameters * shape_model[level].eigenvalues[: len(parameters)] ** 0.5
+        weights = parameters * shape_models[level].eigenvalues[: len(parameters)] ** 0.5
 
         # Compute instance
-        instance = shape_model[level].instance(weights)
+        instance = _shape_instance(shape_models[level], weights)
 
         # Create options dictionary
-        options = dict()
+        options: dict[str, Any] = {}
         if is_trimesh:
             options.update(shape_options_wid.selected_values)
         else:
@@ -2206,34 +2303,36 @@ def visualize_shape_model_3d(
         save_figure_wid.renderer.force_draw()
 
     # Define function that updates the info text
-    def update_info(level, instance_range):
+    def update_info(level: int, instance_range: Sequence[float] | NDArray[Any]) -> None:
         text_per_line = [
             "> Level {} out of {}".format(level + 1, n_levels),
-            "> {} components in total".format(shape_model[level].n_components),
-            "> {} components in use".format(n_components_in_use(shape_model[level])),
-            "> {:.1f}% variance kept".format(shape_model[level].variance_ratio() * 100),
+            "> {} components in total".format(shape_models[level].n_components),
+            "> {} components in use".format(n_components_in_use(shape_models[level])),
+            "> {:.1f}% variance kept".format(
+                shape_models[level].variance_ratio() * 100
+            ),
             "> Instance range: {:.1f} x {:.1f}".format(
                 instance_range[0], instance_range[1]
             ),
-            "> {} points".format(shape_model[level].mean().n_points),
+            "> {} points".format(_shape_mean(shape_models[level]).n_points),
         ]
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     @output.capture(clear_output=True, wait=True)
-    def plot_variance(name):
+    def plot_variance(name: str) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
         # Render
         plt.subplot(121)
-        shape_model[level].plot_eigenvalues_ratio()
+        shape_models[level].plot_eigenvalues_ratio()
         plt.subplot(122)
-        shape_model[level].plot_eigenvalues_cumulative_ratio()
+        shape_models[level].plot_eigenvalues_cumulative_ratio()
         plt.show()
 
     # Create widgets
     model_parameters_wid = LinearModelParametersWidget(
-        n_parameters[0],
+        n_parameters_per_level[0],
         render_function,
         params_str="Parameter ",
         mode=mode,
@@ -2252,8 +2351,8 @@ def visualize_shape_model_3d(
         )
     else:
         labels = None
-        if hasattr(shape_model[0].mean(), "labels"):
-            labels = shape_model[0].mean().labels
+        if hasattr(_shape_mean(shape_models[0]), "labels"):
+            labels = _shape_mean(shape_models[0]).labels  # type: ignore[attr-defined]  # labelled shapes only, checked with hasattr
         shape_options_wid = Shape3DOptionsWidget(
             labels=labels, render_function=render_function
         )
@@ -2268,9 +2367,9 @@ def visualize_shape_model_3d(
     # Group widgets
     if n_levels > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             model_parameters_wid.set_widget_state(
-                n_parameters=n_parameters[change["new"]],
+                n_parameters=n_parameters_per_level[change["new"]],
                 params_str="Parameter ",
                 allow_callback=True,
             )
@@ -2321,7 +2420,7 @@ def visualize_shape_model_3d(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -2334,12 +2433,12 @@ def visualize_shape_model_3d(
 
 
 def visualize_appearance_model(
-    appearance_model,
-    n_parameters=5,
-    mode="multiple",
-    parameters_bounds=(-3.0, 3.0),
-    figure_size=(7, 7),
-):
+    appearance_model: PCAModel | Sequence[PCAModel],
+    n_parameters: int | Sequence[int | None] | None = 5,
+    mode: str = "multiple",
+    parameters_bounds: tuple[float, float] = (-3.0, 3.0),
+    figure_size: tuple[float, float] = (7, 7),
+) -> None:
     r"""
     Widget that allows the dynamic visualization of a multi-scale linear
     statistical appearance model.
@@ -2365,40 +2464,43 @@ def visualize_appearance_model(
         The size of the plotted figures.
     """
     # Make sure that appearance_model is a list even with one member
-    if not isinstance(appearance_model, Sized):
-        appearance_model = [appearance_model]
+    appearance_models: Sequence[PCAModel] = (
+        [appearance_model]
+        if isinstance(appearance_model, PCAModel)
+        else appearance_model
+    )
 
     # Get the number of levels (i.e. number of appearance models)
-    n_levels = len(appearance_model)
+    n_levels = len(appearance_models)
 
     # Define the styling options
     main_style = "success"
 
     # Get the maximum number of components per level
-    max_n_params = [n_components_in_use(ap) for ap in appearance_model]
+    max_n_params = [n_components_in_use(ap) for ap in appearance_models]
 
-    # Check the given number of parameters (the returned n_parameters is a list
+    # Check the given number of parameters (the returned list has one entry per level; it is
     # of len n_scales)
-    n_parameters = check_n_parameters(n_parameters, n_levels, max_n_params)
+    n_parameters_per_level = check_n_parameters(n_parameters, n_levels, max_n_params)
 
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
         # Compute weights and instance
         parameters = model_parameters_wid.selected_values
         weights = (
-            parameters * appearance_model[level].eigenvalues[: len(parameters)] ** 0.5
+            parameters * appearance_models[level].eigenvalues[: len(parameters)] ** 0.5
         )
-        instance = appearance_model[level].instance(weights)
+        instance = _image_instance(appearance_models[level], weights)
         image_is_masked = isinstance(instance, MaskedImage)
         g = landmark_options_wid.selected_values["landmarks"]["group"]
 
         # Create options dictionary
-        options = dict()
+        options: dict[str, Any] = {}
         options.update(landmark_options_wid.selected_values["lines"])
         options.update(landmark_options_wid.selected_values["markers"])
         options.update(renderer_options_wid.selected_values["numbering_matplotlib"])
@@ -2415,7 +2517,7 @@ def visualize_appearance_model(
             marker_face_colour = []
             marker_edge_colour = []
             for lbl in options["with_labels"]:
-                id = instance.landmarks[g].labels.index(lbl)
+                id = instance.landmarks[g].labels.index(lbl)  # type: ignore[union-attr]  # labelled groups only, checked with hasattr
                 line_colour.append(options["line_colour"][id])
                 marker_face_colour.append(options["marker_face_colour"][id])
                 marker_edge_colour.append(options["marker_edge_colour"][id])
@@ -2448,8 +2550,8 @@ def visualize_appearance_model(
         update_info(instance, level, g)
 
     # Define function that updates the info text
-    def update_info(image, level, group):
-        lvl_app_mod = appearance_model[level]
+    def update_info(image: Image, level: int, group: str | None) -> None:
+        lvl_app_mod = appearance_models[level]
         lp = 0 if group is None else image.landmarks[group].n_points
         text_per_line = [
             "> Level: {} out of {}.".format(level + 1, n_levels),
@@ -2468,7 +2570,7 @@ def visualize_appearance_model(
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     @output.capture(clear_output=True, wait=True)
-    def plot_variance(name):
+    def plot_variance(name: str) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -2478,11 +2580,11 @@ def visualize_appearance_model(
             renderer_options_wid.selected_values["zoom_one"] * 3,
         )
         plt.subplot(121)
-        save_figure_wid.renderer = appearance_model[level].plot_eigenvalues_ratio(
+        save_figure_wid.renderer = appearance_models[level].plot_eigenvalues_ratio(
             figure_id=save_figure_wid.renderer.figure_id, new_figure=False
         )
         plt.subplot(122)
-        save_figure_wid.renderer = appearance_model[
+        save_figure_wid.renderer = appearance_models[
             level
         ].plot_eigenvalues_cumulative_ratio(
             figure_id=save_figure_wid.renderer.figure_id,
@@ -2493,7 +2595,7 @@ def visualize_appearance_model(
 
     # Create widgets
     model_parameters_wid = LinearModelParametersWidget(
-        n_parameters[0],
+        n_parameters_per_level[0],
         render_function,
         params_str="Parameter ",
         mode=mode,
@@ -2507,11 +2609,11 @@ def visualize_appearance_model(
         continuous_update=False,
     )
     groups_keys, labels_keys = extract_groups_labels_from_image(
-        appearance_model[0].mean()
+        _image_mean(appearance_models[0])
     )
     image_options_wid = ImageOptionsWidget(
-        n_channels=appearance_model[0].mean().n_channels,
-        image_is_masked=isinstance(appearance_model[0].mean(), MaskedImage),
+        n_channels=_image_mean(appearance_models[0]).n_channels,
+        image_is_masked=isinstance(_image_mean(appearance_models[0]), MaskedImage),
         render_function=render_function,
     )
     landmark_options_wid = LandmarkOptionsWidget(
@@ -2534,16 +2636,18 @@ def visualize_appearance_model(
     tmp_children = [model_parameters_wid]
     if n_levels > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             value = change["new"]
             # Update model parameters widget
             model_parameters_wid.set_widget_state(
-                n_parameters[value], params_str="Parameter ", allow_callback=False
+                n_parameters_per_level[value],
+                params_str="Parameter ",
+                allow_callback=False,
             )
 
             # Update landmarks options
             g_keys, l_keys = extract_groups_labels_from_image(
-                appearance_model[value].mean()
+                _image_mean(appearance_models[value])
             )
             landmark_options_wid.set_widget_state(
                 group_keys=g_keys, labels_keys=l_keys, allow_callback=False
@@ -2551,8 +2655,10 @@ def visualize_appearance_model(
 
             # Update channels options
             image_options_wid.set_widget_state(
-                n_channels=appearance_model[value].mean().n_channels,
-                image_is_masked=isinstance(appearance_model[value].mean(), MaskedImage),
+                n_channels=_image_mean(appearance_models[value]).n_channels,
+                image_is_masked=isinstance(
+                    _image_mean(appearance_models[value]), MaskedImage
+                ),
                 allow_callback=True,
             )
 
@@ -2596,7 +2702,7 @@ def visualize_appearance_model(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -2608,13 +2714,13 @@ def visualize_appearance_model(
 
 
 def visualize_patch_appearance_model(
-    appearance_model,
-    centers,
-    n_parameters=5,
-    mode="multiple",
-    parameters_bounds=(-3.0, 3.0),
-    figure_size=(7, 7),
-):
+    appearance_model: PCAModel | Sequence[PCAModel],
+    centers: PointCloud | list[PointCloud],
+    n_parameters: int | Sequence[int | None] | None = 5,
+    mode: str = "multiple",
+    parameters_bounds: tuple[float, float] = (-3.0, 3.0),
+    figure_size: tuple[float, float] = (7, 7),
+) -> None:
     r"""
     Widget that allows the dynamic visualization of a multi-scale linear
     statistical patch-based appearance model.
@@ -2645,44 +2751,50 @@ def visualize_patch_appearance_model(
         The size of the plotted figures.
     """
     # Make sure that appearance_model is a list even with one member
-    if not isinstance(appearance_model, Sized):
-        appearance_model = [appearance_model]
+    appearance_models: Sequence[PCAModel] = (
+        [appearance_model]
+        if isinstance(appearance_model, PCAModel)
+        else appearance_model
+    )
 
     # Get the number of levels (i.e. number of appearance models)
-    n_levels = len(appearance_model)
+    n_levels = len(appearance_models)
 
     # Make sure that centers is a list even with one pointcloud
+    centers_list: list[PointCloud]
     if not isinstance(centers, list):
-        centers = [centers] * n_levels
-    elif isinstance(centers, list) and len(centers) == 1:
-        centers *= n_levels
+        centers_list = [centers] * n_levels
+    elif len(centers) == 1:
+        centers_list = centers * n_levels
+    else:
+        centers_list = centers
 
     # Define the styling options
     main_style = "success"
 
     # Get the maximum number of components per level
-    max_n_params = [n_components_in_use(ap) for ap in appearance_model]
+    max_n_params = [n_components_in_use(ap) for ap in appearance_models]
 
-    # Check the given number of parameters (the returned n_parameters is a list
+    # Check the given number of parameters (the returned list has one entry per level; it is
     # of len n_scales)
-    n_parameters = check_n_parameters(n_parameters, n_levels, max_n_params)
+    n_parameters_per_level = check_n_parameters(n_parameters, n_levels, max_n_params)
 
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
         # Compute weights and instance
         parameters = model_parameters_wid.selected_values
         weights = (
-            parameters * appearance_model[level].eigenvalues[: len(parameters)] ** 0.5
+            parameters * appearance_models[level].eigenvalues[: len(parameters)] ** 0.5
         )
-        instance = appearance_model[level].instance(weights)
+        instance = _image_instance(appearance_models[level], weights)
 
         # Create options dictionary
-        options = dict()
+        options: dict[str, Any] = {}
         options.update(shape_options_wid.selected_values["lines"])
         options.update(shape_options_wid.selected_values["markers"])
         options.update(renderer_options_wid.selected_values["numbering_matplotlib"])
@@ -2704,7 +2816,7 @@ def visualize_patch_appearance_model(
         # Render image with selected options
         save_figure_wid.renderer = render_patches(
             patches=instance.pixels,
-            patch_centers=centers[level],
+            patch_centers=centers_list[level],
             renderer=save_figure_wid.renderer,
             figure_size=new_figure_size,
             **options,
@@ -2714,8 +2826,8 @@ def visualize_patch_appearance_model(
         update_info(instance, level)
 
     # Define function that updates the info text
-    def update_info(image, level):
-        lvl_app_mod = appearance_model[level]
+    def update_info(image: Image, level: int) -> None:
+        lvl_app_mod = appearance_models[level]
         text_per_line = [
             "> Level: {} out of {}.".format(level + 1, n_levels),
             "> {} components in total.".format(lvl_app_mod.n_components),
@@ -2736,7 +2848,7 @@ def visualize_patch_appearance_model(
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     @output.capture(clear_output=True, wait=True)
-    def plot_variance(name):
+    def plot_variance(name: str) -> None:
         # Get selected level
         level = 0
         if n_levels > 1:
@@ -2748,11 +2860,11 @@ def visualize_patch_appearance_model(
             renderer_options_wid.selected_values["zoom_one"] * 3,
         )
         plt.subplot(121)
-        save_figure_wid.renderer = appearance_model[level].plot_eigenvalues_ratio(
+        save_figure_wid.renderer = appearance_models[level].plot_eigenvalues_ratio(
             figure_id=save_figure_wid.renderer.figure_id, new_figure=False
         )
         plt.subplot(122)
-        save_figure_wid.renderer = appearance_model[
+        save_figure_wid.renderer = appearance_models[
             level
         ].plot_eigenvalues_cumulative_ratio(
             figure_id=save_figure_wid.renderer.figure_id,
@@ -2763,7 +2875,7 @@ def visualize_patch_appearance_model(
 
     # Create widgets
     model_parameters_wid = LinearModelParametersWidget(
-        n_parameters[0],
+        n_parameters_per_level[0],
         render_function,
         params_str="Parameter ",
         mode=mode,
@@ -2780,13 +2892,13 @@ def visualize_patch_appearance_model(
     shape_options_wid.line_options_wid.render_lines_switch.button_wid.value = False
     shape_options_wid.add_render_function(render_function)
     patch_options_wid = PatchOptionsWidget(
-        n_patches=appearance_model[0].mean().pixels.shape[0],
-        n_offsets=appearance_model[0].mean().pixels.shape[1],
+        n_patches=_image_mean(appearance_models[0]).pixels.shape[0],
+        n_offsets=_image_mean(appearance_models[0]).pixels.shape[1],
         render_function=render_function,
     )
     image_options_wid = ImageOptionsWidget(
-        n_channels=appearance_model[0].mean().pixels.shape[2],
-        image_is_masked=isinstance(appearance_model[0].mean(), MaskedImage),
+        n_channels=_image_mean(appearance_models[0]).pixels.shape[2],
+        image_is_masked=isinstance(_image_mean(appearance_models[0]), MaskedImage),
         render_function=None,
     )
     image_options_wid.interpolation_checkbox.button_wid.value = False
@@ -2805,24 +2917,28 @@ def visualize_patch_appearance_model(
     tmp_children = [model_parameters_wid]
     if n_levels > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             value = change["new"]
             # Update model parameters widget
             model_parameters_wid.set_widget_state(
-                n_parameters[value], params_str="Parameter ", allow_callback=False
+                n_parameters_per_level[value],
+                params_str="Parameter ",
+                allow_callback=False,
             )
 
             # Update patch options
             patch_options_wid.set_widget_state(
-                n_patches=appearance_model[value].mean().pixels.shape[0],
-                n_offsets=appearance_model[value].mean().pixels.shape[1],
+                n_patches=_image_mean(appearance_models[value]).pixels.shape[0],
+                n_offsets=_image_mean(appearance_models[value]).pixels.shape[1],
                 allow_callback=False,
             )
 
             # Update channels options
             image_options_wid.set_widget_state(
-                n_channels=appearance_model[value].mean().pixels.shape[2],
-                image_is_masked=isinstance(appearance_model[value].mean(), MaskedImage),
+                n_channels=_image_mean(appearance_models[value]).pixels.shape[2],
+                image_is_masked=isinstance(
+                    _image_mean(appearance_models[value]), MaskedImage
+                ),
                 allow_callback=True,
             )
 
@@ -2867,7 +2983,7 @@ def visualize_patch_appearance_model(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -2879,12 +2995,12 @@ def visualize_patch_appearance_model(
 
 
 def visualize_morphable_model(
-    mm,
-    n_shape_parameters=5,
-    n_texture_parameters=5,
-    mode="multiple",
-    parameters_bounds=(-15.0, 15.0),
-):
+    mm: Any,  # menpo3d.morphablemodel.ColouredMorphableModel or subclass
+    n_shape_parameters: int | Sequence[int | None] | None = 5,
+    n_texture_parameters: int | Sequence[int | None] | None = 5,
+    mode: str = "multiple",
+    parameters_bounds: tuple[float, float] = (-15.0, 15.0),
+) -> None:
     r"""
     Widget that allows the dynamic visualization of a 3D Morphable Model.
 
@@ -2926,7 +3042,7 @@ def visualize_morphable_model(
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         save_figure_wid.renderer.clear_figure()
 
         # Compute weights
@@ -2959,7 +3075,7 @@ def visualize_morphable_model(
         save_figure_wid.renderer.force_draw()
 
     # Define function that updates the info text
-    def update_info(mm, instance):
+    def update_info(mm: Any, instance: ColouredTriMesh) -> None:
         text_per_line = [
             "> {} vertices, {} triangles".format(mm.n_vertices, mm.n_triangles),
             "> {} shape components ({:.2f}% of variance)".format(
@@ -2976,7 +3092,7 @@ def visualize_morphable_model(
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     @output.capture(clear_output=True, wait=True)
-    def plot_shape_variance(name):
+    def plot_shape_variance(name: str) -> None:
         # Render
         plt.subplot(121)
         mm.shape_model.plot_eigenvalues_ratio()
@@ -2985,7 +3101,7 @@ def visualize_morphable_model(
         plt.show()
 
     @output.capture(clear_output=True, wait=True)
-    def plot_texture_variance(name):
+    def plot_texture_variance(name: str) -> None:
         # Render
         plt.subplot(121)
         mm.texture_model.plot_eigenvalues_ratio()
@@ -3046,7 +3162,7 @@ def visualize_morphable_model(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -3058,7 +3174,9 @@ def visualize_morphable_model(
     print_dynamic("")
 
 
-def webcam_widget(canvas_width=640, hd=True, n_preview_windows=5):
+def webcam_widget(
+    canvas_width: int = 640, hd: bool = True, n_preview_windows: int = 5
+) -> list[Image]:
     r"""
     Webcam widget for taking snapshots. The snapshots are dynamically previewed
     in a FIFO stack of thumbnails.
@@ -3084,7 +3202,7 @@ def webcam_widget(canvas_width=640, hd=True, n_preview_windows=5):
     # Set update function
     images = []
 
-    def update(_):
+    def update(_: Any) -> None:
         images.append(wid.selected_values[-1])
 
     # Create widgets
@@ -3097,7 +3215,7 @@ def webcam_widget(canvas_width=640, hd=True, n_preview_windows=5):
         preview_style="warning",
         render_function=update,
     )
-    wid.container.layout.border = "2px solid" + map_styles_to_hex_colours("danger")
+    wid.container.layout.border = "2px solid" + style_colour("danger")
 
     # Display widget
     ipydisplay.display(wid)

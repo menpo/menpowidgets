@@ -5,6 +5,8 @@ is needed. Exceptions raised by the render callbacks of a visualisation are show
 ``Output.capture`` instead of being raised, so ``Output.__exit__`` is hooked to collect them too.
 """
 
+from __future__ import annotations
+
 import traceback
 
 import ipywidgets as ipw

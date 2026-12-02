@@ -1,9 +1,30 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import asyncio
 from struct import pack as struct_pack
 import binascii
 
 import ipywidgets
 import numpy as np
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine, Sequence
+    from typing import Any
+
+    from menpo.image.base import Image
+    from menpo.landmark.base import LandmarkManager
+    from menpo.shape import PointCloud
+    from menpo.visualize.base import Renderer
+    from menpo.visualize.viewmatplotlib import MatplotlibRenderer
+    from menpo.visualize.types import (
+        Colours,
+        FigureSize,
+        FontName,
+        FontWeight,
+        MarkerStyle,
+    )
 
 
 class FigureOutput(ipywidgets.Output):
@@ -24,15 +45,16 @@ class FigureOutput(ipywidgets.Output):
     """
 
     _replace_on_next_output = False
+    outputs: tuple[dict[str, Any], ...]
 
-    def clear_output(self, *args, wait=False, **kwargs):
+    def clear_output(self, *args: Any, wait: bool = False, **kwargs: Any) -> None:
         # With ``wait`` the old figure stays until the new one replaces it
         if wait:
             self._replace_on_next_output = True
         else:
             self.outputs = ()
 
-    def append_display_data(self, display_object):
+    def append_display_data(self, display_object: Any) -> None:
         # e.g. a 3D figure: menpo3d's interactive viewer
         if self._replace_on_next_output:
             self.outputs = ()
@@ -42,14 +64,14 @@ class FigureOutput(ipywidgets.Output):
         super().append_display_data(display_object)
         self._replace_on_next_output = False
 
-    def __enter__(self):
+    def __enter__(self) -> Any:
         import matplotlib.pyplot as plt
 
         self._plt_show = plt.show
         plt.show = lambda *args, **kwargs: None
         return super().__enter__()
 
-    def __exit__(self, etype, evalue, tb):
+    def __exit__(self, etype: Any, evalue: Any, tb: Any) -> Any:
         import matplotlib.pyplot as plt
 
         plt.show = self._plt_show
@@ -58,7 +80,7 @@ class FigureOutput(ipywidgets.Output):
             self._show_open_figures()
         return result
 
-    def _show_open_figures(self):
+    def _show_open_figures(self) -> None:
         import matplotlib.pyplot as plt
         from IPython.core.pylabtools import print_figure
 
@@ -83,7 +105,7 @@ class FigureOutput(ipywidgets.Output):
             self._replace_on_next_output = False
 
 
-def n_components_in_use(model):
+def n_components_in_use(model: Any) -> int:
     r"""
     The number of components that a linear model (e.g. `menpo.model.PCAModel`)
     uses: the number of weights its ``instance()`` takes.
@@ -99,7 +121,9 @@ def n_components_in_use(model):
     return len(model.eigenvalues)
 
 
-def start_animation(widget, animate):
+def start_animation(
+    widget: Any, animate: Callable[[], Coroutine[Any, Any, None]]
+) -> None:
     r"""
     Run the coroutine function `animate` as a task on the kernel's event loop
     and return immediately, so that the widget messages of the other buttons
@@ -119,7 +143,7 @@ def start_animation(widget, animate):
     widget._animation_task = loop.create_task(animate())
 
 
-def colourmap_options():
+def colourmap_options() -> dict[str, str | None]:
     r"""
     The colour maps offered by the image widgets, as an ordered ``{label: name}``
     dictionary with ``None`` (the default colour map) first. The names that the
@@ -137,14 +161,14 @@ def colourmap_options():
         "Blues BuGn BuPu GnBu Greens Greys Oranges OrRd PuBu PuBuGn PuRd Purples "
         "RdPu Reds YlGn YlGnBu YlOrBr YlOrRd"
     ).split()
-    options = OrderedDict([("None", None)])
+    options: dict[str, str | None] = OrderedDict([("None", None)])
     for name in names:
         if name in matplotlib.colormaps:
             options[name] = name
     return options
 
 
-def lists_are_the_same(a, b):
+def lists_are_the_same(a: Sequence[Any], b: Sequence[Any]) -> bool:
     r"""
     Function that checks if two `lists` have the same elements in the same
     order.
@@ -163,11 +187,11 @@ def lists_are_the_same(a, b):
         return False
 
 
-def rgb2hex(rgb):
+def rgb2hex(rgb: Sequence[int]) -> str:
     return "#" + binascii.hexlify(struct_pack("BBB", *rgb)).decode("ascii")
 
 
-def decode_colour(colour):
+def decode_colour(colour: str | Sequence[int]) -> str:
     if not isinstance(colour, str):
         # we assume that RGB was passed in. Convert it to unicode hex
         return rgb2hex(colour)
@@ -175,7 +199,7 @@ def decode_colour(colour):
         return str(colour)
 
 
-def str_is_int(s):
+def str_is_int(s: str) -> bool:
     r"""
     Function that returns ``True`` if a given `str` is a positive or negative
     integer.
@@ -188,7 +212,7 @@ def str_is_int(s):
     return s.isdigit() or (s.startswith("-") and s[1:].isdigit())
 
 
-def str_is_float(s):
+def str_is_float(s: str) -> bool:
     r"""
     Function that returns ``True`` if a given `str` is a positive or negative
     float.
@@ -201,7 +225,7 @@ def str_is_float(s):
     return s.count(".") == 1 and str_is_int(s.replace(".", "", 1))
 
 
-def parse_int_range_command_with_comma(cmd):
+def parse_int_range_command_with_comma(cmd: str) -> list[int]:
     r"""
     Function that parses a range/list command for which contains at least one
     comma (``,``). The function returns a `list` with the integer values that
@@ -254,7 +278,7 @@ def parse_int_range_command_with_comma(cmd):
         return final_cmd
 
 
-def parse_int_range_command(cmd):
+def parse_int_range_command(cmd: str) -> list[int]:
     r"""
     Function that parses a command for list/range. It is able to recognize any
     pattern and detect pattern errors. Some characteristic examples are "10",
@@ -318,7 +342,7 @@ def parse_int_range_command(cmd):
         raise ValueError("Wrong command.")
 
 
-def parse_float_range_command_with_comma(cmd):
+def parse_float_range_command_with_comma(cmd: str) -> list[float]:
     r"""
     Function that parses a range/list command for which contains at least one
     comma (``,``). The function returns a `list` with the float values that
@@ -371,7 +395,7 @@ def parse_float_range_command_with_comma(cmd):
         return final_cmd
 
 
-def parse_float_range_command(cmd):
+def parse_float_range_command(cmd: str) -> list[float]:
     r"""
     Function that parses a command for list/range. It is able to recognize any
     pattern and detect pattern errors. Some characteristic examples are "10.5",
@@ -443,7 +467,7 @@ def parse_float_range_command(cmd):
         raise ValueError("Wrong command.")
 
 
-def parse_slicing_command_with_comma(cmd, length):
+def parse_slicing_command_with_comma(cmd: str, length: int) -> list[int]:
     r"""
     Function that parses a command for slicing which contains at least one comma
     (``,``). The function returns a `list` with the integer values that are
@@ -507,7 +531,7 @@ def parse_slicing_command_with_comma(cmd, length):
         return final_cmd
 
 
-def parse_slicing_command_with_one_colon(cmd, length):
+def parse_slicing_command_with_one_colon(cmd: str, length: int) -> list[int]:
     r"""
     Function that parses a command for slicing which contains exactly one colon
     (``:``). The function returns a `list` with the integer indices, after
@@ -583,12 +607,12 @@ def parse_slicing_command_with_one_colon(cmd, length):
         # cmd has the form "3:10"
         # get the parts before and after colon
         tmp_cmd = cmd.split(":")
-        start = tmp_cmd[0]
-        end = tmp_cmd[1]
+        start_str = tmp_cmd[0]
+        end_str = tmp_cmd[1]
 
-        if str_is_int(start) and str_is_int(end):
-            start = int(start)
-            end = int(end)
+        if str_is_int(start_str) and str_is_int(end_str):
+            start = int(start_str)
+            end = int(end_str)
             if start >= length or end > length:
                 raise ValueError(
                     "Command cannot contain numbers greater than {}.".format(length)
@@ -599,7 +623,7 @@ def parse_slicing_command_with_one_colon(cmd, length):
             raise ValueError("Command must contain integers.")
 
 
-def parse_slicing_command_with_two_colon(cmd, length):
+def parse_slicing_command_with_two_colon(cmd: str, length: int) -> list[int]:
     r"""
     Function that parses a command for slicing which contains exactly two colons
     (``:``). The function returns a `list` with the integer indices, after
@@ -671,14 +695,14 @@ def parse_slicing_command_with_two_colon(cmd, length):
         # get the parts in between colons
         tmp_cmd = cmd.split(":")
 
-        start = tmp_cmd[0]
-        end = tmp_cmd[1]
-        step = tmp_cmd[2]
+        start_str = tmp_cmd[0]
+        end_str = tmp_cmd[1]
+        step_str = tmp_cmd[2]
 
-        if str_is_int(start) and str_is_int(end) and str_is_int(step):
-            start = int(start)
-            end = int(end)
-            step = int(step)
+        if str_is_int(start_str) and str_is_int(end_str) and str_is_int(step_str):
+            start = int(start_str)
+            end = int(end_str)
+            step = int(step_str)
             if start >= length or end > length:
                 raise ValueError(
                     "Command cannot contain numbers greater than {}.".format(length)
@@ -689,7 +713,7 @@ def parse_slicing_command_with_two_colon(cmd, length):
             raise ValueError("Command must contain integers.")
 
 
-def parse_slicing_command(cmd, length):
+def parse_slicing_command(cmd: str, length: int) -> list[int]:
     r"""
     Function that parses a command for slicing. It is able to recognize any
     slicing pattern of Python and detect pattern errors. Some characteristic
@@ -771,7 +795,7 @@ def parse_slicing_command(cmd, length):
         raise ValueError("Wrong command.")
 
 
-def list_has_constant_step(l):
+def list_has_constant_step(l: Sequence[int]) -> tuple[bool, int]:
     r"""
     Function that checks if a list of integers has a constant step between them
     and returns the step.
@@ -802,7 +826,7 @@ def list_has_constant_step(l):
         return False, 1
 
 
-def sample_colours_from_colourmap(n_colours, colour_map):
+def sample_colours_from_colourmap(n_colours: int, colour_map: str) -> list[str]:
     import matplotlib.pyplot as plt
 
     cm = plt.get_cmap(colour_map)
@@ -813,21 +837,26 @@ def sample_colours_from_colourmap(n_colours, colour_map):
     return colours
 
 
-def extract_group_labels_from_landmarks(landmark_manager):
-    groups_keys = None
-    labels_keys = None
+def extract_group_labels_from_landmarks(
+    landmark_manager: LandmarkManager,
+) -> tuple[list[str] | None, list[list[str] | None] | None]:
+    groups_keys: list[str] | None = None
+    labels_keys: list[list[str] | None] | None = None
     if landmark_manager.has_landmarks:
         groups_keys = landmark_manager.group_labels
         labels_keys = []
         for g in groups_keys:
-            if hasattr(landmark_manager[g], "labels"):
-                labels_keys.append(landmark_manager[g].labels)
+            group = landmark_manager[g]
+            if hasattr(group, "labels"):
+                labels_keys.append(group.labels)
             else:
                 labels_keys.append(None)
     return groups_keys, labels_keys
 
 
-def extract_groups_labels_from_image(image):
+def extract_groups_labels_from_image(
+    image: Image,
+) -> tuple[list[str] | None, list[list[str] | None] | None]:
     r"""
     Function that extracts the groups and labels from an image's landmarks.
 
@@ -848,144 +877,156 @@ def extract_groups_labels_from_image(image):
     return groups_keys, labels_keys
 
 
+def _as_matplotlib_renderer(renderer: Renderer) -> MatplotlibRenderer:
+    # menpo's matplotlib viewers always return a matplotlib renderer
+    from menpo.visualize.viewmatplotlib import MatplotlibRenderer
+
+    assert isinstance(renderer, MatplotlibRenderer)
+    return renderer
+
+
 def render_image(
-    image,
-    renderer,
-    render_landmarks,
-    image_is_masked,
-    masked_enabled,
-    channels,
-    group,
-    with_labels,
-    render_lines,
-    line_style,
-    line_width,
-    line_colour,
-    render_markers,
-    marker_style,
-    marker_size,
-    marker_edge_width,
-    marker_edge_colour,
-    marker_face_colour,
-    render_numbering,
-    numbers_font_name,
-    numbers_font_size,
-    numbers_font_style,
-    numbers_font_weight,
-    numbers_font_colour,
-    numbers_horizontal_align,
-    numbers_vertical_align,
-    legend_n_columns,
-    legend_border_axes_pad,
-    legend_rounded_corners,
-    legend_title,
-    legend_horizontal_spacing,
-    legend_shadow,
-    legend_location,
-    legend_font_name,
-    legend_bbox_to_anchor,
-    legend_border,
-    legend_marker_scale,
-    legend_vertical_spacing,
-    legend_font_weight,
-    legend_font_size,
-    render_legend,
-    legend_font_style,
-    legend_border_padding,
-    figure_size,
-    render_axes,
-    axes_font_name,
-    axes_font_size,
-    axes_font_style,
-    axes_font_weight,
-    axes_x_limits,
-    axes_y_limits,
-    axes_x_ticks,
-    axes_y_ticks,
-    interpolation,
-    alpha,
-    cmap_name,
-):
+    image: Image,
+    renderer: Renderer,
+    render_landmarks: bool,
+    image_is_masked: bool,
+    masked_enabled: bool,
+    channels: int | Sequence[int] | str | None,
+    group: str | None,
+    with_labels: Sequence[str] | None,
+    render_lines: bool,
+    line_style: str,
+    line_width: float,
+    line_colour: Colours | None,
+    render_markers: bool,
+    marker_style: MarkerStyle,
+    marker_size: int,
+    marker_edge_width: float,
+    marker_edge_colour: Colours | None,
+    marker_face_colour: Colours | None,
+    render_numbering: bool,
+    numbers_font_name: FontName,
+    numbers_font_size: int,
+    numbers_font_style: str,
+    numbers_font_weight: FontWeight,
+    numbers_font_colour: Colours,
+    numbers_horizontal_align: str,
+    numbers_vertical_align: str,
+    legend_n_columns: int,
+    legend_border_axes_pad: float,
+    legend_rounded_corners: bool,
+    legend_title: str,
+    legend_horizontal_spacing: float,
+    legend_shadow: bool,
+    legend_location: int,
+    legend_font_name: FontName,
+    legend_bbox_to_anchor: tuple[float, float] | None,
+    legend_border: bool,
+    legend_marker_scale: float,
+    legend_vertical_spacing: float,
+    legend_font_weight: FontWeight,
+    legend_font_size: int,
+    render_legend: bool,
+    legend_font_style: str,
+    legend_border_padding: float,
+    figure_size: FigureSize,
+    render_axes: bool,
+    axes_font_name: FontName,
+    axes_font_size: int,
+    axes_font_style: str,
+    axes_font_weight: FontWeight,
+    axes_x_limits: float | tuple[float, float] | None,
+    axes_y_limits: float | tuple[float, float] | None,
+    axes_x_ticks: list[Any] | tuple[Any, ...] | None,
+    axes_y_ticks: list[Any] | tuple[Any, ...] | None,
+    interpolation: str,
+    alpha: float,
+    cmap_name: str | None,
+) -> MatplotlibRenderer:
     # This makes the code shorter for dealing with masked images vs non-masked
     # images
     mask_arguments = {"masked": masked_enabled} if image_is_masked else {}
 
     # plot
     if render_landmarks and group is not None:
-        renderer = image.view_landmarks(
-            channels=channels,
-            group=group,
-            with_labels=with_labels,
-            without_labels=None,
-            figure_id=renderer.figure_id,
-            new_figure=False,
-            render_lines=render_lines,
-            line_colour=line_colour,
-            line_style=line_style,
-            line_width=line_width,
-            render_markers=render_markers,
-            marker_style=marker_style,
-            marker_size=marker_size,
-            marker_face_colour=marker_face_colour,
-            marker_edge_colour=marker_edge_colour,
-            marker_edge_width=marker_edge_width,
-            render_numbering=render_numbering,
-            numbers_horizontal_align=numbers_horizontal_align,
-            numbers_vertical_align=numbers_vertical_align,
-            numbers_font_name=numbers_font_name,
-            numbers_font_size=numbers_font_size,
-            numbers_font_style=numbers_font_style,
-            numbers_font_weight=numbers_font_weight,
-            numbers_font_colour=numbers_font_colour,
-            render_legend=render_legend,
-            legend_title=legend_title,
-            legend_font_name=legend_font_name,
-            legend_font_style=legend_font_style,
-            legend_font_size=legend_font_size,
-            legend_font_weight=legend_font_weight,
-            legend_marker_scale=legend_marker_scale,
-            legend_location=legend_location,
-            legend_bbox_to_anchor=legend_bbox_to_anchor,
-            legend_border_axes_pad=legend_border_axes_pad,
-            legend_n_columns=legend_n_columns,
-            legend_horizontal_spacing=legend_horizontal_spacing,
-            legend_vertical_spacing=legend_vertical_spacing,
-            legend_border=legend_border,
-            legend_border_padding=legend_border_padding,
-            legend_shadow=legend_shadow,
-            legend_rounded_corners=legend_rounded_corners,
-            render_axes=render_axes,
-            axes_font_name=axes_font_name,
-            axes_font_size=axes_font_size,
-            axes_font_style=axes_font_style,
-            axes_font_weight=axes_font_weight,
-            axes_x_limits=axes_x_limits,
-            axes_y_limits=axes_y_limits,
-            axes_x_ticks=axes_x_ticks,
-            axes_y_ticks=axes_y_ticks,
-            figure_size=figure_size,
-            interpolation=interpolation,
-            alpha=alpha,
-            cmap_name=cmap_name,
-            **mask_arguments,
+        renderer = _as_matplotlib_renderer(
+            image.view_landmarks(
+                channels=channels,
+                group=group,
+                with_labels=with_labels,
+                without_labels=None,
+                figure_id=renderer.figure_id,
+                new_figure=False,
+                render_lines=render_lines,
+                line_colour=line_colour,
+                line_style=line_style,
+                line_width=line_width,
+                render_markers=render_markers,
+                marker_style=marker_style,
+                marker_size=marker_size,
+                marker_face_colour=marker_face_colour,
+                marker_edge_colour=marker_edge_colour,
+                marker_edge_width=marker_edge_width,
+                render_numbering=render_numbering,
+                numbers_horizontal_align=numbers_horizontal_align,
+                numbers_vertical_align=numbers_vertical_align,
+                numbers_font_name=numbers_font_name,
+                numbers_font_size=numbers_font_size,
+                numbers_font_style=numbers_font_style,
+                numbers_font_weight=numbers_font_weight,
+                numbers_font_colour=numbers_font_colour,
+                render_legend=render_legend,
+                legend_title=legend_title,
+                legend_font_name=legend_font_name,
+                legend_font_style=legend_font_style,
+                legend_font_size=legend_font_size,
+                legend_font_weight=legend_font_weight,
+                legend_marker_scale=legend_marker_scale,
+                legend_location=legend_location,
+                legend_bbox_to_anchor=legend_bbox_to_anchor,
+                legend_border_axes_pad=legend_border_axes_pad,
+                legend_n_columns=legend_n_columns,
+                legend_horizontal_spacing=legend_horizontal_spacing,
+                legend_vertical_spacing=legend_vertical_spacing,
+                legend_border=legend_border,
+                legend_border_padding=legend_border_padding,
+                legend_shadow=legend_shadow,
+                legend_rounded_corners=legend_rounded_corners,
+                render_axes=render_axes,
+                axes_font_name=axes_font_name,
+                axes_font_size=axes_font_size,
+                axes_font_style=axes_font_style,
+                axes_font_weight=axes_font_weight,
+                axes_x_limits=axes_x_limits,
+                axes_y_limits=axes_y_limits,
+                axes_x_ticks=axes_x_ticks,
+                axes_y_ticks=axes_y_ticks,
+                figure_size=figure_size,
+                interpolation=interpolation,
+                alpha=alpha,
+                cmap_name=cmap_name,
+                **mask_arguments,
+            )
         )
     else:
         # either there are not any landmark groups selected or they won't
         # be displayed
-        renderer = image.view(
-            channels=channels,
-            render_axes=render_axes,
-            axes_font_name=axes_font_name,
-            axes_font_size=axes_font_size,
-            axes_font_style=axes_font_style,
-            axes_font_weight=axes_font_weight,
-            axes_x_limits=axes_x_limits,
-            axes_y_limits=axes_y_limits,
-            figure_size=figure_size,
-            interpolation=interpolation,
-            alpha=alpha,
-            cmap_name=cmap_name,
-            **mask_arguments,
+        renderer = _as_matplotlib_renderer(
+            image.view(
+                channels=channels,
+                render_axes=render_axes,
+                axes_font_name=axes_font_name,
+                axes_font_size=axes_font_size,
+                axes_font_style=axes_font_style,
+                axes_font_weight=axes_font_weight,
+                axes_x_limits=axes_x_limits,
+                axes_y_limits=axes_y_limits,
+                figure_size=figure_size,
+                interpolation=interpolation,
+                alpha=alpha,
+                cmap_name=cmap_name,
+                **mask_arguments,
+            )
         )
 
     # show plot
@@ -995,55 +1036,56 @@ def render_image(
 
 
 def render_patches(
-    patches,
-    patch_centers,
-    patches_indices,
-    offset_index,
-    renderer,
-    background,
-    render_patches,
-    channels,
-    interpolation,
-    cmap_name,
-    alpha,
-    render_patches_bboxes,
-    bboxes_line_colour,
-    bboxes_line_style,
-    bboxes_line_width,
-    render_centers,
-    render_lines,
-    line_colour,
-    line_style,
-    line_width,
-    render_markers,
-    marker_style,
-    marker_size,
-    marker_face_colour,
-    marker_edge_colour,
-    marker_edge_width,
-    render_numbering,
-    numbers_horizontal_align,
-    numbers_vertical_align,
-    numbers_font_name,
-    numbers_font_size,
-    numbers_font_style,
-    numbers_font_weight,
-    numbers_font_colour,
-    render_axes,
-    axes_font_name,
-    axes_font_size,
-    axes_font_style,
-    axes_font_weight,
-    axes_x_limits,
-    axes_y_limits,
-    axes_x_ticks,
-    axes_y_ticks,
-    figure_size,
-):
+    patches: Any,
+    patch_centers: PointCloud,
+    patches_indices: int | list[int] | None,
+    offset_index: int | None,
+    renderer: Renderer,
+    background: str,
+    render_patches: bool,
+    channels: int | Sequence[int] | str | None,
+    interpolation: str,
+    cmap_name: str | None,
+    alpha: float,
+    render_patches_bboxes: bool,
+    bboxes_line_colour: Colours,
+    bboxes_line_style: str,
+    bboxes_line_width: float,
+    render_centers: bool,
+    render_lines: bool,
+    line_colour: Colours | None,
+    line_style: str,
+    line_width: float,
+    render_markers: bool,
+    marker_style: MarkerStyle,
+    marker_size: int,
+    marker_face_colour: Colours | None,
+    marker_edge_colour: Colours | None,
+    marker_edge_width: float,
+    render_numbering: bool,
+    numbers_horizontal_align: str,
+    numbers_vertical_align: str,
+    numbers_font_name: FontName,
+    numbers_font_size: int,
+    numbers_font_style: str,
+    numbers_font_weight: FontWeight,
+    numbers_font_colour: Colours,
+    render_axes: bool,
+    axes_font_name: FontName,
+    axes_font_size: int,
+    axes_font_style: str,
+    axes_font_weight: FontWeight,
+    axes_x_limits: float | tuple[float, float] | None,
+    axes_y_limits: float | tuple[float, float] | None,
+    axes_x_ticks: list[Any] | tuple[Any, ...] | None,
+    axes_y_ticks: list[Any] | tuple[Any, ...] | None,
+    figure_size: FigureSize,
+) -> MatplotlibRenderer:
     from menpo.transform import UniformScale
     from menpo.visualize import view_patches
+    from menpo.visualize.viewmatplotlib import MatplotlibRenderer
 
-    renderer = view_patches(
+    new_renderer = view_patches(
         patches,
         patch_centers,
         patches_indices=patches_indices,
@@ -1091,10 +1133,13 @@ def render_patches(
         figure_size=figure_size,
     )
 
-    # show plot
-    renderer.force_draw()
+    # menpo's matplotlib viewer always returns a matplotlib renderer
+    new_renderer = _as_matplotlib_renderer(new_renderer)
 
-    return renderer
+    # show plot
+    new_renderer.force_draw()
+
+    return new_renderer
 
 
 class PerItemCamera:
@@ -1106,20 +1151,20 @@ class PerItemCamera:
     Does nothing when disabled.
     """
 
-    def __init__(self, enabled):
+    def __init__(self, enabled: bool) -> None:
         self.enabled = enabled
-        self.poses = {}
-        self.default = None
-        self.current = None
+        self.poses: dict[int, dict[str, Any]] = {}
+        self.default: dict[str, Any] | None = None
+        self.current: int | None = None
 
-    def _active(self, figure):
+    def _active(self, figure: Any) -> bool:
         return self.enabled
 
-    def leave(self, figure):
+    def leave(self, figure: Any) -> None:
         if self._active(figure) and self.current is not None:
             self.poses[self.current] = figure.get_pose()
 
-    def arrive(self, figure, i):
+    def arrive(self, figure: Any, i: int) -> None:
         if not self._active(figure):
             return
         if i in self.poses:

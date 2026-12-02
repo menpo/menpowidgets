@@ -1,4 +1,8 @@
+from __future__ import annotations
+
+from typing import Any, TypeAlias
 from collections import OrderedDict
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import anywidget
@@ -24,6 +28,10 @@ from .utils import (
     parse_float_range_command,
 )
 
+#: a colour as a name, a hex code or its (r, g, b) values from 0 to 255
+WidgetColour: TypeAlias = str | Sequence[int]
+WidgetColours: TypeAlias = str | Sequence[WidgetColour]
+
 # Global variables to try and reduce overhead of loading the logo
 MENPO_MINIMAL_LOGO = None
 MENPO_DANGER_LOGO = None
@@ -43,7 +51,7 @@ class LogoWidget(ipywidgets.Box):
         logo image.
     """
 
-    def __init__(self, style=""):
+    def __init__(self, style: str = "") -> None:
         from menpowidgets.base import menpowidgets_src_dir_path
         import menpo.io as mio
 
@@ -129,11 +137,11 @@ class MenpoTab(ipywidgets.Tab):
     needed is the number of tabs times the widest label.
     """
 
-    def set_title(self, index, title):
+    def set_title(self, index: int, title: str | None) -> None:
         super().set_title(index, title)
         self._fit_labels()
 
-    def _fit_labels(self):
+    def _fit_labels(self) -> None:
         widths = [max(7 * len(title or "") + 34, 64) for title in self.titles]
         self.layout.min_width = "{}px".format(len(widths) * max(widths, default=0))
 
@@ -160,11 +168,11 @@ class SwitchWidget(MenpoWidget):
 
     def __init__(
         self,
-        selected_value,
-        description="Check me",
-        switch_type="checkbox",
-        render_function=None,
-    ):
+        selected_value: bool,
+        description: str = "Check me",
+        switch_type: str = "checkbox",
+        render_function: Callable[..., None] | None = None,
+    ) -> None:
         # Create children
         if switch_type == "toggle":
             button_style = "danger"
@@ -189,7 +197,7 @@ class SwitchWidget(MenpoWidget):
         )
 
         # Set functionality
-        def save_value(change):
+        def save_value(change: dict[str, Any]) -> None:
             if self.switch_type == "toggle":
                 if change["new"]:
                     self.button_wid.button_style = "success"
@@ -199,7 +207,9 @@ class SwitchWidget(MenpoWidget):
 
         self.button_wid.observe(save_value, names="value", type="change")
 
-    def set_widget_state(self, selected_value, allow_callback=True):
+    def set_widget_state(
+        self, selected_value: bool, allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `selected_value` value is different than `self.selected_values`.
@@ -256,13 +266,13 @@ class ListWidget(MenpoWidget):
 
     def __init__(
         self,
-        selected_list,
-        mode="float",
-        description="Command:",
-        render_function=None,
-        example_visible=True,
-        width=260,
-    ):
+        selected_list: Sequence[float],
+        mode: str = "float",
+        description: str = "Command:",
+        render_function: Callable[..., None] | None = None,
+        example_visible: bool = True,
+        width: int = 260,
+    ) -> None:
         # Create children
         selected_cmd = ""
         example_str = ""
@@ -320,7 +330,7 @@ class ListWidget(MenpoWidget):
         self.mode = mode
 
         # Set functionality
-        def save_cmd(name):
+        def save_cmd(name: Any) -> None:
             self.error_msg.value = ""
             self.error_msg.layout.display = "none"
             try:
@@ -346,14 +356,16 @@ class ListWidget(MenpoWidget):
 
         self.cmd_text.on_submit(save_cmd)
 
-        def typing(_):
+        def typing(_: Any) -> None:
             self.state_icon.value = (
                 '<i class="fa fa-spinner fa-spin" style="color:black"></i>'
             )
 
         self.cmd_text.observe(typing, names="value", type="change")
 
-    def set_widget_state(self, selected_list, allow_callback=True):
+    def set_widget_state(
+        self, selected_list: Sequence[float], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `selected_list` value is different than `self.selected_values`.
@@ -422,13 +434,13 @@ class MultipleSelectionTogglesWidget(MenpoWidget):
 
     def __init__(
         self,
-        labels,
-        with_labels=None,
-        description="Labels",
-        allow_no_selection=False,
-        render_function=None,
-        buttons_style="",
-    ):
+        labels: Sequence[str],
+        with_labels: Sequence[str] | None = None,
+        description: str = "Labels",
+        allow_no_selection: bool = False,
+        render_function: Callable[..., None] | None = None,
+        buttons_style: str = "",
+    ) -> None:
         # Check with labels
         if with_labels is None or len(with_labels) == 0:
             with_labels = [l for l in labels]
@@ -468,7 +480,7 @@ class MultipleSelectionTogglesWidget(MenpoWidget):
         for w in self.labels_toggles:
             w.observe(self._save_options, names="value", type="change")
 
-    def _save_options(self, _):
+    def _save_options(self, _: Any) -> None:
         value = [w.description for w in self.labels_toggles if w.value]
         if not self.allow_no_selection and len(value) == 0:
             value = []
@@ -479,7 +491,12 @@ class MultipleSelectionTogglesWidget(MenpoWidget):
                 value.append(w.description)
         self.selected_values = value
 
-    def set_widget_state(self, labels, with_labels=None, allow_callback=True):
+    def set_widget_state(
+        self,
+        labels: Sequence[str],
+        with_labels: Sequence[str] | None = None,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `labels` or `with_labels` values are different than
@@ -495,26 +512,29 @@ class MultipleSelectionTogglesWidget(MenpoWidget):
             If ``True``, it allows triggering of any callback functions.
         """
         # Check with_labels
-        if with_labels is None or len(with_labels) == 0:
-            with_labels = [l for l in labels]
+        selected_labels: Sequence[str] = (
+            list(labels)
+            if with_labels is None or len(with_labels) == 0
+            else with_labels
+        )
 
         # Keep old value
         old_value = self.selected_values
 
         # Update widget
         if set(labels) == set(self.labels):
-            if set(with_labels) != set(self.selected_values):
+            if set(selected_labels) != set(self.selected_values):
                 for w in self.labels_toggles:
                     w.unobserve(self._save_options, names="value", type="change")
-                    w.value = w.description in with_labels
+                    w.value = w.description in selected_labels
                     w.observe(self._save_options, names="value", type="change")
 
                 # temporarily remove render callback
                 render_function = self._render_function
                 self.remove_render_function()
 
-                # Assign with_labels
-                self.selected_values = with_labels
+                # Assign selected_labels
+                self.selected_values = selected_labels
 
                 # re-assign render callback
                 self.add_render_function(render_function)
@@ -525,7 +545,7 @@ class MultipleSelectionTogglesWidget(MenpoWidget):
                 layout = ipywidgets.Layout(width="{}px".format((len(l) + 2) * 9))
                 w = ipywidgets.ToggleButton(
                     description=l,
-                    value=l in with_labels,
+                    value=l in selected_labels,
                     layout=layout,
                     button_style=self.buttons_style,
                 )
@@ -539,8 +559,8 @@ class MultipleSelectionTogglesWidget(MenpoWidget):
             render_function = self._render_function
             self.remove_render_function()
 
-            # Assign with_labels
-            self.selected_values = with_labels
+            # Assign selected_labels
+            self.selected_values = selected_labels
 
             # re-assign render callback
             self.add_render_function(render_function)
@@ -549,7 +569,7 @@ class MultipleSelectionTogglesWidget(MenpoWidget):
         if allow_callback:
             self.call_render_function(old_value, self.selected_values)
 
-    def set_buttons_style(self, buttons_style):
+    def set_buttons_style(self, buttons_style: str) -> None:
         r"""
         Method that sets the styling of the toggle buttons.
 
@@ -607,14 +627,14 @@ class SlicingCommandWidget(MenpoWidget):
 
     def __init__(
         self,
-        slice_options,
-        description="Command",
-        render_function=None,
-        example_visible=True,
-        continuous_update=False,
-        orientation="horizontal",
-        width=260,
-    ):
+        slice_options: dict[str, Any],
+        description: str = "Command",
+        render_function: Callable[..., None] | None = None,
+        example_visible: bool = True,
+        continuous_update: bool = False,
+        orientation: str = "horizontal",
+        width: int = 260,
+    ) -> None:
         # Create children
         indices = parse_slicing_command(
             slice_options["command"], slice_options["length"]
@@ -689,7 +709,7 @@ class SlicingCommandWidget(MenpoWidget):
         self.length = slice_options["length"]
 
         # Set functionality
-        def save_cmd(name):
+        def save_cmd(name: Any) -> None:
             self.error_msg.value = ""
             self.error_msg.layout.display = "none"
             try:
@@ -738,7 +758,7 @@ class SlicingCommandWidget(MenpoWidget):
 
         self.cmd_text.on_submit(save_cmd)
 
-        def single_slider_value(change):
+        def single_slider_value(change: dict[str, Any]) -> None:
             value = change["new"]
             self.selected_values = [value]
             self.cmd_text.value = str(value)
@@ -746,7 +766,7 @@ class SlicingCommandWidget(MenpoWidget):
 
         self.single_slider.observe(single_slider_value, names="value", type="change")
 
-        def multiple_slider_value(change):
+        def multiple_slider_value(change: dict[str, Any]) -> None:
             value = change["new"]
             self.selected_values = list(
                 range(value[0], value[1] + 1, self.multiple_slider.step)
@@ -760,7 +780,7 @@ class SlicingCommandWidget(MenpoWidget):
             multiple_slider_value, names="value", type="change"
         )
 
-        def typing(_):
+        def typing(_: Any) -> None:
             self.state_icon.value = (
                 '<i class="fa fa-spinner fa-spin" style="color:black"></i>'
             )
@@ -770,7 +790,7 @@ class SlicingCommandWidget(MenpoWidget):
         # Set state
         self.set_widget_state(slice_options, allow_callback=False)
 
-    def _example_str(self, length):
+    def _example_str(self, length: int) -> str:
         return (
             "<font size='1'><em>e.g. ':2', '-2:', '1:{}:2', '2::', "
             "'0, {}', '{}', 'range({})' etc.</em></font>".format(
@@ -778,14 +798,18 @@ class SlicingCommandWidget(MenpoWidget):
             )
         )
 
-    def _single_slider_visible(self, selected_values):
+    def _single_slider_visible(self, selected_values: Sequence[int]) -> str:
         return "inline" if len(selected_values) == 1 else "none"
 
-    def _multiple_slider_visible(self, selected_values):
+    def _multiple_slider_visible(
+        self, selected_values: Sequence[int]
+    ) -> tuple[str, int]:
         vis, step = list_has_constant_step(selected_values)
         return "inline" if vis else "none", step
 
-    def set_widget_state(self, slice_options, allow_callback=True):
+    def set_widget_state(
+        self, slice_options: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `slice_options` value is different than `self.selected_values`.
@@ -880,8 +904,12 @@ class IndexSliderWidget(MenpoWidget):
     """
 
     def __init__(
-        self, index, description="Index", continuous_update=False, render_function=None
-    ):
+        self,
+        index: dict[str, Any],
+        description: str = "Index",
+        continuous_update: bool = False,
+        render_function: Callable[..., None] | None = None,
+    ) -> None:
         # Create children
         self.slider_description = ipywidgets.HTML(value=description)
         layout = ipywidgets.Layout(width="5cm")
@@ -907,7 +935,7 @@ class IndexSliderWidget(MenpoWidget):
         )
 
         # Set functionality
-        def sync_value(_):
+        def sync_value(_: Any) -> None:
             value = int(self.slider_text.value)
             if value < self.slider.min:
                 value = self.slider.min
@@ -919,13 +947,15 @@ class IndexSliderWidget(MenpoWidget):
 
         self.slider_text.on_submit(sync_value)
 
-        def save_index(change):
+        def save_index(change: dict[str, Any]) -> None:
             self.selected_values = change["new"]
             self.slider_text.value = str(change["new"])
 
         self.slider.observe(save_index, names="value", type="change")
 
-    def set_widget_state(self, index, allow_callback=True):
+    def set_widget_state(
+        self, index: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the provided `index`
         values are different than `self.selected_values`.
@@ -1007,14 +1037,14 @@ class IndexButtonsWidget(MenpoWidget):
 
     def __init__(
         self,
-        index,
-        render_function=None,
-        description="Index",
-        minus_description="fa-minus",
-        plus_description="fa-plus",
-        loop_enabled=True,
-        text_editable=True,
-    ):
+        index: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+        description: str = "Index",
+        minus_description: str = "fa-minus",
+        plus_description: str = "fa-plus",
+        loop_enabled: bool = True,
+        text_editable: bool = True,
+    ) -> None:
         # Create children
         self.title = ipywidgets.HTML(value=description)
         m_icon, m_description = parse_font_awesome_icon(minus_description)
@@ -1070,7 +1100,7 @@ class IndexButtonsWidget(MenpoWidget):
         # Set functionality
         dlink((self.index_text, "value"), (self.progress_bar, "value"))
 
-        def submit_index(_):
+        def submit_index(_: Any) -> None:
             try:
                 tmp_val = int(self.index_text.value)
                 if tmp_val < self.min:
@@ -1086,7 +1116,7 @@ class IndexButtonsWidget(MenpoWidget):
 
         self.index_text.on_submit(submit_index)
 
-        def value_plus(name):
+        def value_plus(name: Any) -> None:
             tmp_val = int(self.index_text.value) + self.step
             if tmp_val > self.max:
                 if self.loop_enabled:
@@ -1099,7 +1129,7 @@ class IndexButtonsWidget(MenpoWidget):
 
         self.button_plus.on_click(value_plus)
 
-        def value_minus(name):
+        def value_minus(name: Any) -> None:
             tmp_val = int(self.index_text.value) - self.step
             if tmp_val < self.min:
                 if self.loop_enabled:
@@ -1112,7 +1142,13 @@ class IndexButtonsWidget(MenpoWidget):
 
         self.button_minus.on_click(value_minus)
 
-    def set_widget_state(self, index, loop_enabled, text_editable, allow_callback=True):
+    def set_widget_state(
+        self,
+        index: dict[str, Any],
+        loop_enabled: bool,
+        text_editable: bool,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the provided `index`
         value is different than `self.selected_values`.
@@ -1199,8 +1235,12 @@ class ColourSelectionWidget(MenpoWidget):
     """
 
     def __init__(
-        self, colours_list, render_function=None, description="Colour", labels=None
-    ):
+        self,
+        colours_list: WidgetColours,
+        render_function: Callable[..., None] | None = None,
+        description: str = "Colour",
+        labels: Sequence[str] | None = None,
+    ) -> None:
         # Check if multiple mode should be enabled
         if isinstance(colours_list, str):
             colours_list = [colours_list]
@@ -1257,14 +1297,14 @@ class ColourSelectionWidget(MenpoWidget):
         self.description = description
 
         # Set functionality
-        def apply_to_all_function(name):
+        def apply_to_all_function(name: Any) -> None:
             tmp = str(self.colour_widget.value)
             self.selected_values = [tmp] * len(self.selected_values)
             self.label_dropdown.value = 0
 
         self.apply_to_all_button.on_click(apply_to_all_function)
 
-        def update_colour_wrt_label(change):
+        def update_colour_wrt_label(change: dict[str, Any]) -> None:
             value = change["new"]
             self.colour_widget.value = decode_colour(self.selected_values[value])
 
@@ -1272,7 +1312,7 @@ class ColourSelectionWidget(MenpoWidget):
             update_colour_wrt_label, names="value", type="change"
         )
 
-        def save_colour(change):
+        def save_colour(change: dict[str, Any]) -> None:
             idx = self.label_dropdown.value
             tmp = [v for v in self.selected_values]
             tmp[idx] = str(self.colour_widget.value)
@@ -1280,7 +1320,12 @@ class ColourSelectionWidget(MenpoWidget):
 
         self.colour_widget.observe(save_colour, names="value", type="change")
 
-    def set_widget_state(self, colours_list, labels=None, allow_callback=True):
+    def set_widget_state(
+        self,
+        colours_list: WidgetColours,
+        labels: list[str] | None = None,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the provided
         `colours_list` and `labels` values are different than
@@ -1377,7 +1422,9 @@ class ColourSelectionWidget(MenpoWidget):
             if allow_callback:
                 self.call_render_function(old_value, self.selected_values)
 
-    def set_colours(self, colours_list, allow_callback=True):
+    def set_colours(
+        self, colours_list: WidgetColours, allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the colour values of the widget.
 
@@ -1429,7 +1476,7 @@ class ColourSelectionWidget(MenpoWidget):
         if allow_callback:
             self.call_render_function(old_value, self.selected_values)
 
-    def disabled(self, value):
+    def disabled(self, value: bool) -> None:
         r"""
         Method for disabling the widget.
 
@@ -1476,13 +1523,13 @@ class ZoomOneScaleWidget(MenpoWidget):
 
     def __init__(
         self,
-        zoom_options,
-        render_function=None,
-        description="Figure scale: ",
-        minus_description="fa-search-minus",
-        plus_description="fa-search-plus",
-        continuous_update=False,
-    ):
+        zoom_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+        description: str = "Figure scale: ",
+        minus_description: str = "fa-search-minus",
+        plus_description: str = "fa-search-plus",
+        continuous_update: bool = False,
+    ) -> None:
         # Create children
         self.title = ipywidgets.HTML(value=description)
         m_icon, m_description = parse_font_awesome_icon(minus_description)
@@ -1534,7 +1581,7 @@ class ZoomOneScaleWidget(MenpoWidget):
         )
 
         # Set functionality
-        def save_zoom_text(_):
+        def save_zoom_text(_: Any) -> None:
             try:
                 tmp_val = float(self.zoom_text.value)
                 if tmp_val < self.zoom_slider.min:
@@ -1550,13 +1597,13 @@ class ZoomOneScaleWidget(MenpoWidget):
 
         self.zoom_text.on_submit(save_zoom_text)
 
-        def save_zoom_slider(change):
+        def save_zoom_slider(change: dict[str, Any]) -> None:
             self.zoom_text.value = str(change["new"])
             self.selected_values = change["new"]
 
         self.zoom_slider.observe(save_zoom_slider, names="value", type="change")
 
-        def value_plus(name):
+        def value_plus(name: Any) -> None:
             tmp_val = float(self.zoom_text.value) + self.zoom_slider.step
             if tmp_val > self.zoom_slider.max:
                 self.zoom_slider.value = "{:.2f}".format(self.zoom_slider.max)
@@ -1565,7 +1612,7 @@ class ZoomOneScaleWidget(MenpoWidget):
 
         self.button_plus.on_click(value_plus)
 
-        def value_minus(name):
+        def value_minus(name: Any) -> None:
             tmp_val = float(self.zoom_text.value) - self.zoom_slider.step
             if tmp_val < self.zoom_slider.min:
                 self.zoom_slider.value = "{:.2f}".format(self.zoom_slider.min)
@@ -1574,7 +1621,9 @@ class ZoomOneScaleWidget(MenpoWidget):
 
         self.button_minus.on_click(value_minus)
 
-    def set_widget_state(self, zoom_options, allow_callback=True):
+    def set_widget_state(
+        self, zoom_options: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the provided
         `zoom_options` value is different than `self.selected_values`.
@@ -1655,13 +1704,13 @@ class ZoomTwoScalesWidget(MenpoWidget):
 
     def __init__(
         self,
-        zoom_options,
-        render_function=None,
-        description="Figure scale: ",
-        minus_description="fa-search-minus",
-        plus_description="fa-search-plus",
-        continuous_update=False,
-    ):
+        zoom_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+        description: str = "Figure scale: ",
+        minus_description: str = "fa-search-minus",
+        plus_description: str = "fa-search-plus",
+        continuous_update: bool = False,
+    ) -> None:
         # Create children
         self.title = ipywidgets.HTML(value=description)
         self.x_title = ipywidgets.HTML(value="X")
@@ -1768,7 +1817,7 @@ class ZoomTwoScalesWidget(MenpoWidget):
         self.lock_aspect_ratio = zoom_options["lock_aspect_ratio"]
 
         # Set functionality
-        def save_zoom_text_x(_):
+        def save_zoom_text_x(_: Any) -> None:
             try:
                 tmp_val = float(self.x_zoom_text.value)
                 if tmp_val < self.x_zoom_slider.min:
@@ -1784,7 +1833,7 @@ class ZoomTwoScalesWidget(MenpoWidget):
 
         self.x_zoom_text.on_submit(save_zoom_text_x)
 
-        def save_zoom_text_y(_):
+        def save_zoom_text_y(_: Any) -> None:
             try:
                 tmp_val = float(self.y_zoom_text.value)
                 if tmp_val < self.y_zoom_slider.min:
@@ -1800,7 +1849,7 @@ class ZoomTwoScalesWidget(MenpoWidget):
 
         self.y_zoom_text.on_submit(save_zoom_text_y)
 
-        def x_value_plus(name):
+        def x_value_plus(name: Any) -> None:
             tmp_val = float(self.x_zoom_text.value) + self.x_zoom_slider.step
             if tmp_val > self.x_zoom_slider.max:
                 self.x_zoom_slider.value = "{:.2f}".format(self.x_zoom_slider.max)
@@ -1809,7 +1858,7 @@ class ZoomTwoScalesWidget(MenpoWidget):
 
         self.x_button_plus.on_click(x_value_plus)
 
-        def x_value_minus(name):
+        def x_value_minus(name: Any) -> None:
             tmp_val = float(self.x_zoom_text.value) - self.x_zoom_slider.step
             if tmp_val < self.x_zoom_slider.min:
                 self.x_zoom_slider.value = "{:.2f}".format(self.x_zoom_slider.min)
@@ -1818,7 +1867,7 @@ class ZoomTwoScalesWidget(MenpoWidget):
 
         self.x_button_minus.on_click(x_value_minus)
 
-        def y_value_plus(name):
+        def y_value_plus(name: Any) -> None:
             tmp_val = float(self.y_zoom_text.value) + self.y_zoom_slider.step
             if tmp_val > self.y_zoom_slider.max:
                 self.y_zoom_slider.value = "{:.2f}".format(self.y_zoom_slider.max)
@@ -1827,7 +1876,7 @@ class ZoomTwoScalesWidget(MenpoWidget):
 
         self.y_button_plus.on_click(y_value_plus)
 
-        def y_value_minus(name):
+        def y_value_minus(name: Any) -> None:
             tmp_val = float(self.y_zoom_text.value) - self.y_zoom_slider.step
             if tmp_val < self.y_zoom_slider.min:
                 self.y_zoom_slider.value = "{:.2f}".format(self.y_zoom_slider.min)
@@ -1836,7 +1885,7 @@ class ZoomTwoScalesWidget(MenpoWidget):
 
         self.y_button_minus.on_click(y_value_minus)
 
-        def save_zoom_slider(change):
+        def save_zoom_slider(change: dict[str, Any]) -> None:
             value = change["new"]
             if self.lock_aspect_ratio:
                 self.selected_values = [value, value]
@@ -1851,7 +1900,7 @@ class ZoomTwoScalesWidget(MenpoWidget):
         self.x_zoom_slider.observe(save_zoom_slider, names="value", type="change")
         self.y_zoom_slider.observe(save_zoom_slider, names="value", type="change")
 
-        def link_button(change):
+        def link_button(change: dict[str, Any]) -> None:
             self.lock_aspect_ratio = change["new"]
             if change["new"]:
                 self.lock_aspect_button.icon = "link"
@@ -1868,7 +1917,9 @@ class ZoomTwoScalesWidget(MenpoWidget):
 
         self.lock_aspect_button.observe(link_button, names="value", type="change")
 
-    def set_widget_state(self, zoom_options, allow_callback=True):
+    def set_widget_state(
+        self, zoom_options: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the provided
         `zoom_options` value is different than `self.selected_values`.
@@ -1942,7 +1993,11 @@ class ImageMatplotlibOptionsWidget(MenpoWidget):
         If ``None``, then nothing is assigned.
     """
 
-    def __init__(self, image_options, render_function=None):
+    def __init__(
+        self,
+        image_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+    ) -> None:
         # Create children
         self.interpolation_checkbox = SwitchWidget(
             selected_value=image_options["interpolation"] == "none",
@@ -1992,7 +2047,7 @@ class ImageMatplotlibOptionsWidget(MenpoWidget):
         ipywidgets.jslink((self.alpha_slider, "value"), (self.alpha_text, "value"))
 
         # Set functionality
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             interpolation = (
                 "bilinear" if self.interpolation_checkbox.selected_values else "none"
             )
@@ -2008,7 +2063,9 @@ class ImageMatplotlibOptionsWidget(MenpoWidget):
         self.alpha_slider.observe(save_options, names="value", type="change")
         self.cmap_select.observe(save_options, names="value", type="change")
 
-    def set_widget_state(self, image_options, allow_callback=True):
+    def set_widget_state(
+        self, image_options: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `image_options` are different than `self.selected_values`.
@@ -2082,12 +2139,12 @@ class LineMatplotlibOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        line_options,
-        render_function=None,
-        render_checkbox_type="toggle",
-        render_checkbox_title="Render lines",
-        labels=None,
-    ):
+        line_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+        render_checkbox_type: str = "toggle",
+        render_checkbox_title: str = "Render lines",
+        labels: Sequence[str] | None = None,
+    ) -> None:
         # Create children
         self.render_lines_switch = SwitchWidget(
             line_options["render_lines"],
@@ -2140,7 +2197,7 @@ class LineMatplotlibOptionsWidget(MenpoWidget):
         self.labels = labels
 
         # Set functionality
-        def line_options_visible(change):
+        def line_options_visible(change: dict[str, Any]) -> None:
             self.box_4.layout.display = "flex" if change["new"] else "none"
 
         line_options_visible({"new": line_options["render_lines"]})
@@ -2148,7 +2205,7 @@ class LineMatplotlibOptionsWidget(MenpoWidget):
             line_options_visible, names="selected_values", type="change"
         )
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             self.selected_values = {
                 "render_lines": self.render_lines_switch.selected_values,
                 "line_width": float(self.line_width_text.value),
@@ -2165,7 +2222,12 @@ class LineMatplotlibOptionsWidget(MenpoWidget):
         )
         self.line_style_dropdown.observe(save_options, names="value", type="change")
 
-    def set_widget_state(self, line_options, labels=None, allow_callback=True):
+    def set_widget_state(
+        self,
+        line_options: dict[str, Any],
+        labels: list[str] | None = None,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `line_options` are different than `self.selected_values`.
@@ -2247,12 +2309,12 @@ class Line3dOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        line_options,
-        render_function=None,
-        render_checkbox_type="toggle",
-        render_checkbox_title="Render lines",
-        labels=None,
-    ):
+        line_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+        render_checkbox_type: str = "toggle",
+        render_checkbox_title: str = "Render lines",
+        labels: Sequence[str] | None = None,
+    ) -> None:
         # Create children
         self.render_lines_switch = SwitchWidget(
             line_options["render_lines"],
@@ -2291,7 +2353,7 @@ class Line3dOptionsWidget(MenpoWidget):
         self.labels = labels
 
         # Set functionality
-        def line_options_visible(change):
+        def line_options_visible(change: dict[str, Any]) -> None:
             self.box_2.layout.display = "flex" if change["new"] else "none"
 
         line_options_visible({"new": line_options["render_lines"]})
@@ -2299,7 +2361,7 @@ class Line3dOptionsWidget(MenpoWidget):
             line_options_visible, names="selected_values", type="change"
         )
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             self.selected_values = {
                 "render_lines": self.render_lines_switch.selected_values,
                 "line_width": float(self.line_width_text.value),
@@ -2314,7 +2376,12 @@ class Line3dOptionsWidget(MenpoWidget):
             save_options, names="selected_values", type="change"
         )
 
-    def set_widget_state(self, line_options, labels=None, allow_callback=True):
+    def set_widget_state(
+        self,
+        line_options: dict[str, Any],
+        labels: list[str] | None = None,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `line_options` are different than `self.selected_values`.
@@ -2400,12 +2467,12 @@ class MarkerMatplotlibOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        marker_options,
-        render_function=None,
-        render_checkbox_type="toggle",
-        render_checkbox_title="Render markers",
-        labels=None,
-    ):
+        marker_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+        render_checkbox_type: str = "toggle",
+        render_checkbox_title: str = "Render markers",
+        labels: Sequence[str] | None = None,
+    ) -> None:
         # Create children
         self.render_markers_switch = SwitchWidget(
             marker_options["render_markers"],
@@ -2497,7 +2564,7 @@ class MarkerMatplotlibOptionsWidget(MenpoWidget):
         self.labels = labels
 
         # Set functionality
-        def marker_options_visible(change):
+        def marker_options_visible(change: dict[str, Any]) -> None:
             self.box_5.layout.display = "flex" if change["new"] else "none"
 
         marker_options_visible({"new": marker_options["render_markers"]})
@@ -2505,7 +2572,7 @@ class MarkerMatplotlibOptionsWidget(MenpoWidget):
             marker_options_visible, names="selected_values", type="change"
         )
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             self.selected_values = {
                 "render_markers": self.render_markers_switch.selected_values,
                 "marker_size": int(self.marker_size_text.value),
@@ -2528,7 +2595,12 @@ class MarkerMatplotlibOptionsWidget(MenpoWidget):
         self.marker_style_dropdown.observe(save_options, names="value", type="change")
         self.marker_edge_width_text.observe(save_options, names="value", type="change")
 
-    def set_widget_state(self, marker_options, labels=None, allow_callback=True):
+    def set_widget_state(
+        self,
+        marker_options: dict[str, Any],
+        labels: list[str] | None = None,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `marker_options` are different than `self.selected_values`.
@@ -2627,12 +2699,12 @@ class Marker3dOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        marker_options,
-        render_function=None,
-        render_checkbox_type="toggle",
-        render_checkbox_title="Render markers",
-        labels=None,
-    ):
+        marker_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+        render_checkbox_type: str = "toggle",
+        render_checkbox_title: str = "Render markers",
+        labels: Sequence[str] | None = None,
+    ) -> None:
         # Create children
         self.render_markers_switch = SwitchWidget(
             marker_options["render_markers"],
@@ -2737,7 +2809,7 @@ class Marker3dOptionsWidget(MenpoWidget):
         self.labels = labels
 
         # Set functionality
-        def marker_options_visible(change):
+        def marker_options_visible(change: dict[str, Any]) -> None:
             self.box_5.layout.display = "flex" if change["new"] else "none"
 
         marker_options_visible({"new": marker_options["render_markers"]})
@@ -2745,7 +2817,7 @@ class Marker3dOptionsWidget(MenpoWidget):
             marker_options_visible, names="selected_values", type="change"
         )
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             marker_size = None
             if not self.marker_size_text.disabled:
                 marker_size = float(self.marker_size_text.value)
@@ -2769,7 +2841,7 @@ class Marker3dOptionsWidget(MenpoWidget):
         self.marker_resolution_text.observe(save_options, names="value", type="change")
         self.step_text.observe(save_options, names="value", type="change")
 
-        def button_icon(_):
+        def button_icon(_: Any) -> None:
             if self.marker_size_text.disabled:
                 self.marker_size_none.icon = "fa-keyboard-o"
                 self.marker_size_text.disabled = False
@@ -2780,7 +2852,12 @@ class Marker3dOptionsWidget(MenpoWidget):
 
         self.marker_size_none.on_click(button_icon)
 
-    def set_widget_state(self, marker_options, labels=None, allow_callback=True):
+    def set_widget_state(
+        self,
+        marker_options: dict[str, Any],
+        labels: list[str] | None = None,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `marker_options` are different than `self.selected_values`.
@@ -2874,11 +2951,11 @@ class NumberingMatplotlibOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        numbers_options,
-        render_function=None,
-        render_checkbox_type="toggle",
-        render_checkbox_title="Render numbering",
-    ):
+        numbers_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+        render_checkbox_type: str = "toggle",
+        render_checkbox_title: str = "Render numbering",
+    ) -> None:
         # Create children
         self.render_numbering_switch = SwitchWidget(
             numbers_options["render_numbering"],
@@ -3007,7 +3084,7 @@ class NumberingMatplotlibOptionsWidget(MenpoWidget):
         )
 
         # Set functionality
-        def numbering_options_visible(change):
+        def numbering_options_visible(change: dict[str, Any]) -> None:
             self.box_9.layout.display = "flex" if change["new"] else "none"
 
         numbering_options_visible({"new": numbers_options["render_numbering"]})
@@ -3015,7 +3092,7 @@ class NumberingMatplotlibOptionsWidget(MenpoWidget):
             numbering_options_visible, names="selected_values", type="change"
         )
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             self.selected_values = {
                 "render_numbering": self.render_numbering_switch.selected_values,
                 "numbers_font_name": self.numbers_font_name_dropdown.value,
@@ -3052,7 +3129,9 @@ class NumberingMatplotlibOptionsWidget(MenpoWidget):
             save_options, names="value", type="change"
         )
 
-    def set_widget_state(self, numbers_options, allow_callback=True):
+    def set_widget_state(
+        self, numbers_options: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget if the given
         `numbers_options` are different than `self.selected_values`.
@@ -3146,11 +3225,11 @@ class Numbering3dOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        numbers_options,
-        render_function=None,
-        render_checkbox_type="toggle",
-        render_checkbox_title="Render numbering",
-    ):
+        numbers_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+        render_checkbox_type: str = "toggle",
+        render_checkbox_title: str = "Render numbering",
+    ) -> None:
         # Create children
         self.render_numbering_switch = SwitchWidget(
             numbers_options["render_numbering"],
@@ -3200,7 +3279,7 @@ class Numbering3dOptionsWidget(MenpoWidget):
         )
 
         # Set functionality
-        def numbering_options_visible(change):
+        def numbering_options_visible(change: dict[str, Any]) -> None:
             self.box_2.layout.display = "flex" if change["new"] else "none"
 
         numbering_options_visible({"new": numbers_options["render_numbering"]})
@@ -3208,7 +3287,7 @@ class Numbering3dOptionsWidget(MenpoWidget):
             numbering_options_visible, names="selected_values", type="change"
         )
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             numbers_size = None
             if not self.numbers_size_text.disabled:
                 numbers_size = float(self.numbers_size_text.value)
@@ -3226,7 +3305,7 @@ class Numbering3dOptionsWidget(MenpoWidget):
             save_options, names="selected_values", type="change"
         )
 
-        def button_icon(_):
+        def button_icon(_: Any) -> None:
             if self.numbers_size_text.disabled:
                 self.numbers_size_none.icon = "fa-keyboard-o"
                 self.numbers_size_text.disabled = False
@@ -3237,7 +3316,9 @@ class Numbering3dOptionsWidget(MenpoWidget):
 
         self.numbers_size_none.on_click(button_icon)
 
-    def set_widget_state(self, numbers_options, allow_callback=True):
+    def set_widget_state(
+        self, numbers_options: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `line_options` are different than `self.selected_values`.
@@ -3301,14 +3382,19 @@ class AxesLimitsWidget(MenpoWidget):
         If ``None``, then nothing is assigned.
     """
 
-    def __init__(self, axes_x_limits, axes_y_limits, render_function=None):
+    def __init__(
+        self,
+        axes_x_limits: float | Sequence[float] | None,
+        axes_y_limits: float | Sequence[float] | None,
+        render_function: Callable[..., None] | None = None,
+    ) -> None:
         # Create children
         # x limits
         if axes_x_limits is None:
             toggles_initial_value = "auto"
             percentage_initial_value = [0.0]
             percentage_visible = False
-            range_initial_value = [0.0, 100.0]
+            range_initial_value: Sequence[float] = [0.0, 100.0]
             range_visible = False
         elif isinstance(axes_x_limits, float):
             toggles_initial_value = "percentage"
@@ -3419,7 +3505,7 @@ class AxesLimitsWidget(MenpoWidget):
         )
 
         # Set functionality
-        def x_visibility(change):
+        def x_visibility(change: dict[str, Any]) -> None:
             if change["new"] == "auto":
                 self.axes_x_limits_percentage.layout.display = "none"
                 self.axes_x_limits_range.layout.display = "none"
@@ -3432,7 +3518,7 @@ class AxesLimitsWidget(MenpoWidget):
 
         self.axes_x_limits_toggles.observe(x_visibility, names="value", type="change")
 
-        def y_visibility(change):
+        def y_visibility(change: dict[str, Any]) -> None:
             if change["new"] == "auto":
                 self.axes_y_limits_percentage.layout.display = "none"
                 self.axes_y_limits_range.layout.display = "none"
@@ -3445,7 +3531,7 @@ class AxesLimitsWidget(MenpoWidget):
 
         self.axes_y_limits_toggles.observe(y_visibility, names="value", type="change")
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             if self.axes_x_limits_toggles.value == "auto":
                 x_val = None
             elif self.axes_x_limits_toggles.value == "percentage":
@@ -3481,7 +3567,12 @@ class AxesLimitsWidget(MenpoWidget):
             save_options, names="selected_values", type="change"
         )
 
-    def set_widget_state(self, axes_x_limits, axes_y_limits, allow_callback=True):
+    def set_widget_state(
+        self,
+        axes_x_limits: float | Sequence[float] | None,
+        axes_y_limits: float | Sequence[float] | None,
+        allow_callback: bool = True,
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the provided
         `axes_y_limits` and `axes_x_limits` values are different than
@@ -3556,7 +3647,11 @@ class AxesTicksWidget(MenpoWidget):
         If ``None``, then nothing is assigned.
     """
 
-    def __init__(self, axes_ticks, render_function=None):
+    def __init__(
+        self,
+        axes_ticks: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+    ) -> None:
         # Create children
         # x ticks
         if axes_ticks["x"] is None:
@@ -3623,21 +3718,21 @@ class AxesTicksWidget(MenpoWidget):
         )
 
         # Set functionality
-        def x_visibility(change):
+        def x_visibility(change: dict[str, Any]) -> None:
             self.axes_x_ticks_list.layout.display = (
                 "flex" if change["new"] == "list" else "none"
             )
 
         self.axes_x_ticks_toggles.observe(x_visibility, names="value", type="change")
 
-        def y_visibility(change):
+        def y_visibility(change: dict[str, Any]) -> None:
             self.axes_y_ticks_list.layout.display = (
                 "flex" if change["new"] == "list" else "none"
             )
 
         self.axes_y_ticks_toggles.observe(y_visibility, names="value", type="change")
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             if self.axes_x_ticks_toggles.value == "auto":
                 x_val = None
             else:
@@ -3657,7 +3752,9 @@ class AxesTicksWidget(MenpoWidget):
             save_options, names="selected_values", type="change"
         )
 
-    def set_widget_state(self, axes_ticks, allow_callback=True):
+    def set_widget_state(
+        self, axes_ticks: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget, if the provided `axes_ticks`
         values are different than `self.selected_values`.
@@ -3740,11 +3837,11 @@ class AxesOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        axes_options,
-        render_function=None,
-        render_checkbox_type="toggle",
-        render_checkbox_title="Render axes",
-    ):
+        axes_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+        render_checkbox_type: str = "toggle",
+        render_checkbox_title: str = "Render axes",
+    ) -> None:
         # Create children
         # render checkbox
         self.render_axes_switch = SwitchWidget(
@@ -3857,7 +3954,7 @@ class AxesOptionsWidget(MenpoWidget):
         )
 
         # Set functionality
-        def axes_options_visible(change):
+        def axes_options_visible(change: dict[str, Any]) -> None:
             self.accordion.layout.display = "flex" if change["new"] else "none"
 
         axes_options_visible({"new": axes_options["render_axes"]})
@@ -3865,7 +3962,7 @@ class AxesOptionsWidget(MenpoWidget):
             axes_options_visible, names="selected_values", type="change"
         )
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             self.selected_values = {
                 "render_axes": self.render_axes_switch.selected_values,
                 "axes_font_name": self.axes_font_name_dropdown.value,
@@ -3896,7 +3993,9 @@ class AxesOptionsWidget(MenpoWidget):
             save_options, names="selected_values", type="change"
         )
 
-    def set_widget_state(self, axes_options, allow_callback=True):
+    def set_widget_state(
+        self, axes_options: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `axes_options` are different than `self.selected_values`.
@@ -4002,11 +4101,11 @@ class LegendOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        legend_options,
-        render_function=None,
-        render_checkbox_type="toggle",
-        render_checkbox_title="Render legend",
-    ):
+        legend_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+        render_checkbox_type: str = "toggle",
+        render_checkbox_title: str = "Render legend",
+    ) -> None:
         # Create children
         # render checkbox
         self.render_legend_switch = SwitchWidget(
@@ -4262,7 +4361,7 @@ class LegendOptionsWidget(MenpoWidget):
         )
 
         # Set functionality
-        def legend_options_visible(change):
+        def legend_options_visible(change: dict[str, Any]) -> None:
             self.box_27.layout.display = "" if change["new"] else "none"
 
         legend_options_visible({"new": legend_options["render_legend"]})
@@ -4270,14 +4369,14 @@ class LegendOptionsWidget(MenpoWidget):
             legend_options_visible, names="selected_values", type="change"
         )
 
-        def border_pad_visible(change):
+        def border_pad_visible(change: dict[str, Any]) -> None:
             self.box_23.layout.display = "flex" if change["new"] else "none"
 
         self.legend_border_checkbox.observe(
             border_pad_visible, names="value", type="change"
         )
 
-        def bbox_to_anchor_visible(change):
+        def bbox_to_anchor_visible(change: dict[str, Any]) -> None:
             self.bbox_to_anchor_x_text.layout.visibility = (
                 "visible" if change["new"] else "hidden"
             )
@@ -4292,7 +4391,7 @@ class LegendOptionsWidget(MenpoWidget):
             bbox_to_anchor_visible, names="selected_values", type="change"
         )
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             legend_bbox_to_anchor = None
             if self.bbox_to_anchor_enable_checkbox.selected_values:
                 legend_bbox_to_anchor = (
@@ -4367,7 +4466,9 @@ class LegendOptionsWidget(MenpoWidget):
             save_options, names="value", type="change"
         )
 
-    def set_widget_state(self, legend_options, allow_callback=True):
+    def set_widget_state(
+        self, legend_options: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `legend_options` are different than `self.selected_values`.
@@ -4526,11 +4627,11 @@ class GridOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        grid_options,
-        render_function=None,
-        render_checkbox_type="toggle",
-        render_checkbox_title="Render grid",
-    ):
+        grid_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+        render_checkbox_type: str = "toggle",
+        render_checkbox_title: str = "Render grid",
+    ) -> None:
         # Create children
         self.render_grid_switch = SwitchWidget(
             grid_options["render_grid"],
@@ -4577,7 +4678,7 @@ class GridOptionsWidget(MenpoWidget):
         )
 
         # Set functionality
-        def grid_options_visible(change):
+        def grid_options_visible(change: dict[str, Any]) -> None:
             self.box_3.layout.display = "flex" if change["new"] else "none"
 
         grid_options_visible({"new": grid_options["render_grid"]})
@@ -4585,7 +4686,7 @@ class GridOptionsWidget(MenpoWidget):
             grid_options_visible, names="selected_values", type="change"
         )
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             self.selected_values = {
                 "render_grid": self.render_grid_switch.selected_values,
                 "grid_line_width": float(self.grid_line_width_text.value),
@@ -4600,7 +4701,9 @@ class GridOptionsWidget(MenpoWidget):
             save_options, names="value", type="change"
         )
 
-    def set_widget_state(self, grid_options, allow_callback=True):
+    def set_widget_state(
+        self, grid_options: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget with a new set of values.
 
@@ -4662,9 +4765,9 @@ class CameraWidget(anywidget.AnyWidget):
     canvas_height = Int().tag(sync=True)
     hd = Bool(True).tag(sync=True)
     # menpo images: they are not sent to the front end
-    snapshots = List()
+    snapshots: List[Image] = List()
 
-    def __init__(self, canvas_width=640, hd=True, *args):
+    def __init__(self, canvas_width: int = 640, hd: bool = True, *args: Any) -> None:
         super(CameraWidget, self).__init__(*args)
         # Set tait values
         self.canvas_width = canvas_width
@@ -4673,7 +4776,7 @@ class CameraWidget(anywidget.AnyWidget):
         self.observe(self._from_data_url, names="imageurl", type="change")
 
     @staticmethod
-    def _from_data_url(change):
+    def _from_data_url(change: dict[str, Any]) -> None:
         r"""
         Method that converts the image in `imageurl` to `menpo.image.Image`
         and appends it to `self.snapshots`.
@@ -4710,7 +4813,11 @@ class TriMeshOptionsWidget(MenpoWidget):
         If ``None``, then nothing is assigned.
     """
 
-    def __init__(self, mesh_options, render_function=None):
+    def __init__(
+        self,
+        mesh_options: dict[str, Any],
+        render_function: Callable[..., None] | None = None,
+    ) -> None:
         # Initialize color converter instance
         from matplotlib.colors import ColorConverter
 
@@ -4852,7 +4959,7 @@ class TriMeshOptionsWidget(MenpoWidget):
         )
 
         # Set functionality
-        def marker_options_visible(change):
+        def marker_options_visible(change: dict[str, Any]) -> None:
             self.box_10.layout.display = (
                 "flex" if change["new"] == "fancymesh" else "none"
             )
@@ -4862,12 +4969,12 @@ class TriMeshOptionsWidget(MenpoWidget):
             marker_options_visible, names="value", type="change"
         )
 
-        def alpha_text_update(change):
+        def alpha_text_update(change: dict[str, Any]) -> None:
             self.alpha_text.value = str(change["new"])
 
         self.alpha_slider.observe(alpha_text_update, names="value", type="change")
 
-        def line_width_visible(change):
+        def line_width_visible(change: dict[str, Any]) -> None:
             self.box_2.layout.display = (
                 "flex"
                 if change["new"] in ["wireframe", "mesh", "fancymesh"]
@@ -4877,7 +4984,7 @@ class TriMeshOptionsWidget(MenpoWidget):
         line_width_visible({"new": mesh_options["mesh_type"]})
         self.mesh_type_toggles.observe(line_width_visible, names="value", type="change")
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             marker_size = None
             if not self.marker_size_text.disabled:
                 marker_size = float(self.marker_size_text.value)
@@ -4903,7 +5010,7 @@ class TriMeshOptionsWidget(MenpoWidget):
         self.step_text.observe(save_options, names="value", type="change")
         self.alpha_slider.observe(save_options, names="value", type="change")
 
-        def button_icon(_):
+        def button_icon(_: Any) -> None:
             if self.marker_size_text.disabled:
                 self.marker_size_none.icon = "fa-keyboard-o"
                 self.marker_size_text.disabled = False
@@ -4914,7 +5021,9 @@ class TriMeshOptionsWidget(MenpoWidget):
 
         self.marker_size_none.on_click(button_icon)
 
-    def set_widget_state(self, mesh_options, allow_callback=True):
+    def set_widget_state(
+        self, mesh_options: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `mesh_options` are different than `self.selected_values`.
@@ -5002,11 +5111,11 @@ class TexturedTriMeshOptionsWidget(MenpoWidget):
 
     def __init__(
         self,
-        mesh_options,
-        render_checkbox_type="toggle",
-        render_checkbox_title="Render texture",
-        render_function=None,
-    ):
+        mesh_options: dict[str, Any],
+        render_checkbox_type: str = "toggle",
+        render_checkbox_title: str = "Render texture",
+        render_function: Callable[..., None] | None = None,
+    ) -> None:
         # Initialize color converter instance
         from matplotlib.colors import ColorConverter
 
@@ -5092,7 +5201,7 @@ class TexturedTriMeshOptionsWidget(MenpoWidget):
         )
 
         # Set functionality
-        def colour_visible(change):
+        def colour_visible(change: dict[str, Any]) -> None:
             self.colour_widget.layout.visibility = (
                 "visible" if not change["new"] else "hidden"
             )
@@ -5102,7 +5211,7 @@ class TexturedTriMeshOptionsWidget(MenpoWidget):
             colour_visible, names="selected_values", type="change"
         )
 
-        def line_width_visible(change):
+        def line_width_visible(change: dict[str, Any]) -> None:
             self.box_2.layout.visibility = (
                 "visible" if change["new"] == "wireframe" else "hidden"
             )
@@ -5110,7 +5219,7 @@ class TexturedTriMeshOptionsWidget(MenpoWidget):
         line_width_visible({"new": mesh_options["mesh_type"]})
         self.mesh_type_toggles.observe(line_width_visible, names="value", type="change")
 
-        def save_options(change):
+        def save_options(change: dict[str, Any]) -> None:
             self.selected_values = {
                 "render_texture": self.render_texture_switch.selected_values,
                 "mesh_type": self.mesh_type_toggles.value,
@@ -5133,7 +5242,9 @@ class TexturedTriMeshOptionsWidget(MenpoWidget):
         self.line_width_text.observe(save_options, names="value", type="change")
         self.colour_widget.observe(save_options, names="selected_values", type="change")
 
-    def set_widget_state(self, mesh_options, allow_callback=True):
+    def set_widget_state(
+        self, mesh_options: dict[str, Any], allow_callback: bool = True
+    ) -> None:
         r"""
         Method that updates the state of the widget if the provided
         `mesh_options` are different than `self.selected_values`.

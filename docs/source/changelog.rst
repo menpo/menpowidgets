@@ -16,11 +16,19 @@ menpo has them, ``n_components`` once they are gone (for menpofit's PDMs, that o
 ``.model``). The info text says "components in use" instead of "active components".
 This release works with menpo 0.12.1 and with menpo 0.13 (`#46`_).
 
+**Type annotations** (`#49`_). Every function of menpowidgets is annotated (92% of the parameters and 99% of the
+return types; the rest are ``*args`` and ``**kwargs`` that pass through, and ipywidgets objects, which have no types) and
+``mypy`` (``disallow_untyped_defs``) runs in CI against the types of menpo 0.13. ``check_n_parameters`` returns a new list
+of ints (it used to change the list it was given, and to leave a ``None`` in the type), and ``visualize_patch_appearance_model``
+and ``visualize_expert_ensemble`` no longer change the list of centres they are given.
+
 Github Pull Requests
 ....................
+- `#49`_ Annotate every function and check the types in CI (@patricksnape)
 - `#46`_ Read the number of components a model uses, not n_active_components (@patricksnape)
 
 .. _#46: https://github.com/menpo/menpowidgets/pull/46
+.. _#49: https://github.com/menpo/menpowidgets/pull/49
 
 0.6.0 (2026/11/21)
 ------------------

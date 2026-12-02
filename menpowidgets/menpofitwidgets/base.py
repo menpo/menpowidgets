@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from menpo.base import MenpoMissingDependencyError
 
 try:
@@ -7,7 +9,8 @@ except ImportError as e:
 
 # Continue with imports if we have menpofit
 from collections import OrderedDict
-from typing import Sized
+from collections.abc import Callable, Sequence
+from typing import Any, Sized, TYPE_CHECKING, cast
 import numpy as np
 
 import ipywidgets
@@ -39,7 +42,7 @@ from ..options import (
     Shape2DOptionsWidget,
 )
 from ..tools import LogoWidget, MenpoTab
-from ..style import map_styles_to_hex_colours
+from ..base import style_colour
 from ..utils import (
     FigureOutput,
     render_patches,
@@ -49,15 +52,25 @@ from ..utils import (
 
 from ..options import IterativeResultOptionsWidget
 
+if TYPE_CHECKING:
+    from numpy.typing import NDArray
+    from menpo.image import Image
+    from menpo.shape.pointcloud import PointCloud
+    from menpofit.aam import HolisticAAM, PatchAAM
+    from menpofit.atm import HolisticATM, PatchATM
+    from menpofit.clm import CLM
+    from menpofit.clm.expert import ExpertEnsemble
+    from menpofit.result import Result
+
 
 def visualize_aam(
-    aam,
-    n_shape_parameters=5,
-    n_appearance_parameters=5,
-    mode="multiple",
-    parameters_bounds=(-3.0, 3.0),
-    figure_size=(7, 7),
-):
+    aam: HolisticAAM,
+    n_shape_parameters: int | Sequence[int | None] | None = 5,
+    n_appearance_parameters: int | Sequence[int | None] | None = 5,
+    mode: str = "multiple",
+    parameters_bounds: tuple[float, float] = (-3.0, 3.0),
+    figure_size: tuple[float, float] = (7, 7),
+) -> None:
     r"""
     Widget that allows the dynamic visualization of a multi-scale Active
     Appearance Model.
@@ -109,7 +122,7 @@ def visualize_aam(
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -125,7 +138,7 @@ def visualize_aam(
         g = landmark_options_wid.selected_values["landmarks"]["group"]
 
         # Create options dictionary
-        options = dict()
+        options: dict[str, Any] = {}
         options.update(landmark_options_wid.selected_values["lines"])
         options.update(landmark_options_wid.selected_values["markers"])
         options.update(renderer_options_wid.selected_values["numbering_matplotlib"])
@@ -175,7 +188,9 @@ def visualize_aam(
         update_info(aam, instance, level, g)
 
     # Define function that updates the info text
-    def update_info(aam, instance, level, group):
+    def update_info(
+        aam: HolisticAAM, instance: Image, level: int, group: str | None
+    ) -> None:
         # features info
         lvl_app_mod = aam.appearance_models[level]
         lvl_shape_mod = aam.shape_models[level].model
@@ -215,7 +230,7 @@ def visualize_aam(
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     @output.capture(clear_output=True, wait=True)
-    def plot_shape_variance(name):
+    def plot_shape_variance(name: str) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -239,7 +254,7 @@ def visualize_aam(
         save_figure_wid.renderer.force_draw()
 
     @output.capture(clear_output=True, wait=True)
-    def plot_appearance_variance(name):
+    def plot_appearance_variance(name: str) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -322,7 +337,7 @@ def visualize_aam(
     tmp_children = [model_parameters_wid]
     if n_levels > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             value = change["new"]
             # Update shape model parameters
             shape_model_parameters_wid.set_widget_state(
@@ -391,7 +406,7 @@ def visualize_aam(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -403,13 +418,13 @@ def visualize_aam(
 
 
 def visualize_patch_aam(
-    aam,
-    n_shape_parameters=5,
-    n_appearance_parameters=5,
-    mode="multiple",
-    parameters_bounds=(-3.0, 3.0),
-    figure_size=(7, 7),
-):
+    aam: PatchAAM,
+    n_shape_parameters: int | Sequence[int | None] | None = 5,
+    n_appearance_parameters: int | Sequence[int | None] | None = 5,
+    mode: str = "multiple",
+    parameters_bounds: tuple[float, float] = (-3.0, 3.0),
+    figure_size: tuple[float, float] = (7, 7),
+) -> None:
     r"""
     Widget that allows the dynamic visualization of a multi-scale patch-based
     Active Appearance Model.
@@ -461,7 +476,7 @@ def visualize_patch_aam(
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -475,7 +490,7 @@ def visualize_patch_aam(
         )
 
         # Render instance with selected options
-        options = dict()
+        options: dict[str, Any] = {}
         options.update(shape_options_wid.selected_values["lines"])
         options.update(shape_options_wid.selected_values["markers"])
         options.update(renderer_options_wid.selected_values["numbering_matplotlib"])
@@ -507,7 +522,7 @@ def visualize_patch_aam(
         update_info(aam, appearance_instance, level)
 
     # Define function that updates the info text
-    def update_info(aam, appearance_instance, level):
+    def update_info(aam: PatchAAM, appearance_instance: Image, level: int) -> None:
         lvl_app_mod = aam.appearance_models[level]
         lvl_shape_mod = aam.shape_models[level].model
         n_channels = lvl_app_mod.mean().pixels.shape[2]
@@ -552,7 +567,7 @@ def visualize_patch_aam(
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     @output.capture(clear_output=True, wait=True)
-    def plot_shape_variance(name):
+    def plot_shape_variance(name: str) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -576,7 +591,7 @@ def visualize_patch_aam(
         save_figure_wid.renderer.force_draw()
 
     @output.capture(clear_output=True, wait=True)
-    def plot_appearance_variance(name):
+    def plot_appearance_variance(name: str) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -660,7 +675,7 @@ def visualize_patch_aam(
     tmp_children = [model_parameters_wid]
     if n_levels > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             value = change["new"]
             # Update shape model parameters
             shape_model_parameters_wid.set_widget_state(
@@ -728,7 +743,7 @@ def visualize_patch_aam(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -740,12 +755,12 @@ def visualize_patch_aam(
 
 
 def visualize_atm(
-    atm,
-    n_shape_parameters=5,
-    mode="multiple",
-    parameters_bounds=(-3.0, 3.0),
-    figure_size=(7, 7),
-):
+    atm: HolisticATM,
+    n_shape_parameters: int | Sequence[int | None] | None = 5,
+    mode: str = "multiple",
+    parameters_bounds: tuple[float, float] = (-3.0, 3.0),
+    figure_size: tuple[float, float] = (7, 7),
+) -> None:
     r"""
     Widget that allows the dynamic visualization of a multi-scale Active
     Template Model.
@@ -786,7 +801,7 @@ def visualize_atm(
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -797,7 +812,7 @@ def visualize_atm(
         g = landmark_options_wid.selected_values["landmarks"]["group"]
 
         # Render instance with selected options
-        options = dict()
+        options: dict[str, Any] = {}
         options.update(landmark_options_wid.selected_values["lines"])
         options.update(landmark_options_wid.selected_values["markers"])
         options.update(renderer_options_wid.selected_values["numbering_matplotlib"])
@@ -847,7 +862,9 @@ def visualize_atm(
         update_info(atm, instance, level, g)
 
     # Define function that updates the info text
-    def update_info(atm, instance, level, group):
+    def update_info(
+        atm: HolisticATM, instance: Image, level: int, group: str | None
+    ) -> None:
         lvl_shape_mod = atm.shape_models[level].model
         tmplt_inst = atm.warped_templates[level]
         n_channels = tmplt_inst.n_channels
@@ -881,7 +898,7 @@ def visualize_atm(
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     @output.capture(clear_output=True, wait=True)
-    def plot_shape_variance(name):
+    def plot_shape_variance(name: str) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -944,7 +961,7 @@ def visualize_atm(
     tmp_children = [shape_model_parameters_wid]
     if n_levels > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             value = change["new"]
             # Update shape model parameters
             shape_model_parameters_wid.set_widget_state(
@@ -1005,7 +1022,7 @@ def visualize_atm(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -1017,12 +1034,12 @@ def visualize_atm(
 
 
 def visualize_patch_atm(
-    atm,
-    n_shape_parameters=5,
-    mode="multiple",
-    parameters_bounds=(-3.0, 3.0),
-    figure_size=(7, 7),
-):
+    atm: PatchATM,
+    n_shape_parameters: int | Sequence[int | None] | None = 5,
+    mode: str = "multiple",
+    parameters_bounds: tuple[float, float] = (-3.0, 3.0),
+    figure_size: tuple[float, float] = (7, 7),
+) -> None:
     r"""
     Widget that allows the dynamic visualization of a multi-scale patch-based
     Active Template Model.
@@ -1063,7 +1080,7 @@ def visualize_patch_atm(
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -1074,7 +1091,7 @@ def visualize_patch_atm(
         )
 
         # Create options dictionary
-        options = dict()
+        options: dict[str, Any] = {}
         options.update(shape_options_wid.selected_values["lines"])
         options.update(shape_options_wid.selected_values["markers"])
         options.update(renderer_options_wid.selected_values["numbering_matplotlib"])
@@ -1106,7 +1123,7 @@ def visualize_patch_atm(
         update_info(atm, template, level)
 
     # Define function that updates the info text
-    def update_info(atm, instance, level):
+    def update_info(atm: PatchATM, instance: Image, level: int) -> None:
         lvl_shape_mod = atm.shape_models[level].model
         n_channels = instance.pixels.shape[2]
         feat = atm.holistic_features[level]
@@ -1147,7 +1164,7 @@ def visualize_patch_atm(
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     @output.capture(clear_output=True, wait=True)
-    def plot_shape_variance(name):
+    def plot_shape_variance(name: str) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -1213,7 +1230,7 @@ def visualize_patch_atm(
     tmp_children = [shape_model_parameters_wid]
     if n_levels > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             value = change["new"]
             # Update shape model parameters
             shape_model_parameters_wid.set_widget_state(
@@ -1274,7 +1291,7 @@ def visualize_patch_atm(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -1286,12 +1303,12 @@ def visualize_patch_atm(
 
 
 def visualize_clm(
-    clm,
-    n_shape_parameters=5,
-    mode="multiple",
-    parameters_bounds=(-3.0, 3.0),
-    figure_size=(7, 7),
-):
+    clm: CLM,
+    n_shape_parameters: int | Sequence[int | None] | None = 5,
+    mode: str = "multiple",
+    parameters_bounds: tuple[float, float] = (-3.0, 3.0),
+    figure_size: tuple[float, float] = (7, 7),
+) -> None:
     r"""
     Widget that allows the dynamic visualization of a multi-scale Constrained
     Local Model.
@@ -1332,7 +1349,7 @@ def visualize_clm(
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -1353,7 +1370,7 @@ def visualize_clm(
             )
 
         # Create options dictionary
-        options = dict()
+        options: dict[str, Any] = {}
         options.update(shape_options_wid.selected_values["lines"])
         options.update(shape_options_wid.selected_values["markers"])
         options.update(renderer_options_wid.selected_values["numbering_matplotlib"])
@@ -1385,7 +1402,7 @@ def visualize_clm(
         update_info(clm, patches, level)
 
     # Define function that updates the info text
-    def update_info(clm, patches, level):
+    def update_info(clm: CLM, patches: NDArray[Any], level: int) -> None:
         lvl_shape_mod = clm.shape_models[level].model
         n_channels = patches.shape[2]
         feat = clm.holistic_features[level]
@@ -1417,7 +1434,7 @@ def visualize_clm(
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     @output.capture(clear_output=True, wait=True)
-    def plot_shape_variance(name):
+    def plot_shape_variance(name: str) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
@@ -1492,7 +1509,7 @@ def visualize_clm(
     tmp_children = [shape_model_parameters_wid]
     if n_levels > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             value = change["new"]
             # Update shape model parameters
             shape_model_parameters_wid.set_widget_state(
@@ -1555,7 +1572,7 @@ def visualize_clm(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -1566,7 +1583,11 @@ def visualize_clm(
     render_function({})
 
 
-def visualize_expert_ensemble(expert_ensemble, centers, figure_size=(7, 7)):
+def visualize_expert_ensemble(
+    expert_ensemble: ExpertEnsemble | Sequence[ExpertEnsemble],
+    centers: PointCloud | list[PointCloud],
+    figure_size: tuple[float, float] = (7, 7),
+) -> None:
     r"""
     Widget that allows the dynamic visualization of a multi-scale Ensemble of
     Experts.
@@ -1584,17 +1605,23 @@ def visualize_expert_ensemble(expert_ensemble, centers, figure_size=(7, 7)):
         The size of the plotted figures.
     """
     # Make sure that expert_ensemble is a list even with one member
-    if not isinstance(expert_ensemble, Sized):
-        expert_ensemble = [expert_ensemble]
+    expert_ensembles: Sequence[ExpertEnsemble] = (
+        [expert_ensemble]
+        if not isinstance(expert_ensemble, Sequence)
+        else expert_ensemble
+    )
 
     # Get the number of levels (i.e. number of expert ensembles)
-    n_levels = len(expert_ensemble)
+    n_levels = len(expert_ensembles)
 
     # Make sure that centers is a list even with one pointcloud
+    centers_list: list[PointCloud]
     if not isinstance(centers, list):
-        centers = [centers] * n_levels
-    elif isinstance(centers, list) and len(centers) == 1:
-        centers *= n_levels
+        centers_list = [centers] * n_levels
+    elif len(centers_list) == 1:
+        centers_list = centers * n_levels
+    else:
+        centers_list = centers
 
     # Define the styling options
     main_style = "info"
@@ -1602,23 +1629,23 @@ def visualize_expert_ensemble(expert_ensemble, centers, figure_size=(7, 7)):
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # Get selected level
         level = level_wid.value if n_levels > 1 else 0
 
         if domain_toggles.value == "spatial":
             patches = _convert_patches_list_to_single_array(
-                expert_ensemble[level].spatial_filter_images,
-                expert_ensemble[level].n_experts,
+                expert_ensembles[level].spatial_filter_images,
+                expert_ensembles[level].n_experts,
             )
         else:
             patches = _convert_patches_list_to_single_array(
-                expert_ensemble[level].frequency_filter_images,
-                expert_ensemble[level].n_experts,
+                expert_ensembles[level].frequency_filter_images,
+                expert_ensembles[level].n_experts,
             )
 
         # Create options dictionary
-        options = dict()
+        options: dict[str, Any] = {}
         options.update(shape_options_wid.selected_values["lines"])
         options.update(shape_options_wid.selected_values["markers"])
         options.update(renderer_options_wid.selected_values["numbering_matplotlib"])
@@ -1640,26 +1667,30 @@ def visualize_expert_ensemble(expert_ensemble, centers, figure_size=(7, 7)):
         # show image with selected options
         save_figure_wid.renderer = render_patches(
             patches=patches,
-            patch_centers=centers[level],
+            patch_centers=centers_list[level],
             renderer=save_figure_wid.renderer,
             figure_size=new_figure_size,
             **options,
         )
 
         # Update info
-        update_info(expert_ensemble, patches, level)
+        update_info(expert_ensembles, patches, level)
 
     # Define function that updates the info text
-    def update_info(expert_ensemble, patches, level):
+    def update_info(
+        expert_ensembles: Sequence[ExpertEnsemble], patches: NDArray[Any], level: int
+    ) -> None:
         # update info widgets
         text_per_line = [
-            "> {} ensemble of experts".format(name_of_callable(expert_ensemble[level])),
+            "> {} ensemble of experts".format(
+                name_of_callable(expert_ensembles[level])
+            ),
             "> Level {}/{}".format(level + 1, n_levels),
-            "> {} experts.".format(expert_ensemble[level].n_experts),
+            "> {} experts.".format(expert_ensembles[level].n_experts),
             "> Channels: {}".format(patches.shape[2]),
             "> Patch shape: {} x {}".format(
-                expert_ensemble[level].search_shape[0],
-                expert_ensemble[level].search_shape[1],
+                expert_ensembles[level].search_shape[0],
+                expert_ensembles[level].search_shape[1],
             ),
             "> Instance: min={:.3f} , max={:.3f}".format(patches.min(), patches.max()),
         ]
@@ -1670,7 +1701,7 @@ def visualize_expert_ensemble(expert_ensemble, centers, figure_size=(7, 7)):
     shape_options_wid.line_options_wid.render_lines_switch.button_wid.value = False
     shape_options_wid.add_render_function(render_function)
     patch_options_wid = PatchOptionsWidget(
-        n_patches=expert_ensemble[0].n_experts, n_offsets=1, render_function=None
+        n_patches=expert_ensembles[0].n_experts, n_offsets=1, render_function=None
     )
     patch_options_wid.bboxes_line_colour_widget.set_colours(
         "white", allow_callback=False
@@ -1682,7 +1713,7 @@ def visualize_expert_ensemble(expert_ensemble, centers, figure_size=(7, 7)):
     )
     domain_toggles.observe(render_function, names="value", type="change")
     image_options_wid = ImageOptionsWidget(
-        n_channels=expert_ensemble[0].spatial_filter_images[0].n_channels,
+        n_channels=expert_ensembles[0].spatial_filter_images[0].n_channels,
         image_is_masked=False,
         render_function=None,
     )
@@ -1703,18 +1734,18 @@ def visualize_expert_ensemble(expert_ensemble, centers, figure_size=(7, 7)):
     tmp_children = [domain_toggles]
     if n_levels > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             value = change["new"]
             # Update patch options
             patch_options_wid.set_widget_state(
-                n_patches=expert_ensemble[value].n_experts,
+                n_patches=expert_ensembles[value].n_experts,
                 n_offsets=1,
                 allow_callback=False,
             )
 
             # Update channels options
             image_options_wid.set_widget_state(
-                n_channels=expert_ensemble[value].spatial_filter_images[0].n_channels,
+                n_channels=expert_ensembles[value].spatial_filter_images[0].n_channels,
                 image_is_masked=False,
                 allow_callback=True,
             )
@@ -1760,7 +1791,7 @@ def visualize_expert_ensemble(expert_ensemble, centers, figure_size=(7, 7)):
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
@@ -1772,13 +1803,13 @@ def visualize_expert_ensemble(expert_ensemble, centers, figure_size=(7, 7)):
 
 
 def plot_ced(
-    errors,
-    legend_entries=None,
-    error_range=None,
-    error_type="me_norm",
-    figure_size=(9, 5),
-    return_widget=False,
-):
+    errors: Sequence[float] | Sequence[Sequence[float]],
+    legend_entries: list[str] | None = None,
+    error_range: Sequence[float] | None = None,
+    error_type: str = "me_norm",
+    figure_size: tuple[float, float] = (9, 5),
+    return_widget: bool = False,
+) -> ipywidgets.Box | None:
     r"""
     Widget for visualizing the cumulative error curves of the provided errors.
 
@@ -1814,11 +1845,13 @@ def plot_ced(
     from menpofit.visualize import plot_cumulative_error_distribution
 
     # Make sure that errors is a list even with one list member
-    if not isinstance(errors[0], Sized):
-        errors = [errors]
+    curves = cast(
+        "Sequence[Sequence[float]]",
+        [errors] if not isinstance(errors[0], Sized) else errors,
+    )
 
     # Get number of curves to be plotted
-    n_curves = len(errors)
+    n_curves = len(curves)
 
     # Define the styling options
     main_style = "danger"
@@ -1847,7 +1880,7 @@ def plot_ced(
         x_label = "Error"
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # plot with selected options
         opts = plot_wid.selected_values.copy()
         new_figure_size = (
@@ -1858,7 +1891,7 @@ def plot_ced(
         if opts["axes_x_limits"] is None:
             tmp_error_range = None
         elif isinstance(opts["axes_x_limits"], float):
-            tmp_error_range = [0.0, np.max(errors), x_axis_step]
+            tmp_error_range = [0.0, np.max(curves), x_axis_step]
         else:
             tmp_error_range = [
                 opts["axes_x_limits"][0],
@@ -1866,7 +1899,7 @@ def plot_ced(
                 x_axis_step,
             ]
         save_figure_wid.renderer = plot_cumulative_error_distribution(
-            errors,
+            curves,
             error_range=tmp_error_range,
             figure_id=save_figure_wid.renderer.figure_id,
             new_figure=False,
@@ -1922,7 +1955,7 @@ def plot_ced(
     output.layout.align_self = "center"
     wid = ipywidgets.HBox([logo, plot_wid, output])
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
     plot_wid.container.border = "0px"
     final_box = ipywidgets.Box([wid])
     final_box.layout.display = "flex"
@@ -1934,14 +1967,15 @@ def plot_ced(
     # return widget object if asked
     if return_widget:
         return final_box
+    return None
 
 
 def visualize_fitting_results(
-    fitting_results,
-    figure_size=(7, 7),
-    browser_style="buttons",
-    custom_info_callback=None,
-):
+    fitting_results: Result | Sequence[Result],
+    figure_size: tuple[float, float] = (7, 7),
+    browser_style: str = "buttons",
+    custom_info_callback: Callable[[Result], Sequence[str]] | None = None,
+) -> None:
     r"""
     Widget that allows browsing through a `list` of fitting results.
 
@@ -1962,11 +1996,14 @@ def visualize_fitting_results(
         Each custom message will be printed in a separate line.
     """
     # Make sure that fitting_results is a list even with one fitting_result
-    if not isinstance(fitting_results, Sized):
-        fitting_results = [fitting_results]
+    results: Sequence[Result] = (
+        [fitting_results]
+        if not isinstance(fitting_results, Sequence)
+        else fitting_results
+    )
 
     # Get the number of fitting_results
-    n_fitting_results = len(fitting_results)
+    n_fitting_results = len(results)
 
     # Define the styling options
     main_style = "info"
@@ -1974,7 +2011,7 @@ def visualize_fitting_results(
     output = FigureOutput()
 
     @output.capture(clear_output=True, wait=True)
-    def plot_errors_function(name):
+    def plot_errors_function(name: str) -> None:
         # Get selected index
         i = image_number_wid.selected_values if n_fitting_results > 1 else 0
 
@@ -1983,7 +2020,7 @@ def visualize_fitting_results(
             renderer_options_wid.selected_values["zoom_one"] * 10,
             renderer_options_wid.selected_values["zoom_one"] * 3,
         )
-        save_figure_wid.renderer = fitting_results[i].plot_errors(
+        save_figure_wid.renderer = results[i].plot_errors(
             figure_id=save_figure_wid.renderer.figure_id,
             new_figure=False,
             figure_size=new_figure_size,
@@ -1991,7 +2028,7 @@ def visualize_fitting_results(
         save_figure_wid.renderer.force_draw()
 
     @output.capture(clear_output=True, wait=True)
-    def plot_displacements_function(name):
+    def plot_displacements_function(name: str) -> None:
         # Get selected index
         i = image_number_wid.selected_values if n_fitting_results > 1 else 0
 
@@ -2000,7 +2037,7 @@ def visualize_fitting_results(
             renderer_options_wid.selected_values["zoom_one"] * 10,
             renderer_options_wid.selected_values["zoom_one"] * 3,
         )
-        save_figure_wid.renderer = fitting_results[i].plot_displacements(
+        save_figure_wid.renderer = results[i].plot_displacements(
             figure_id=save_figure_wid.renderer.figure_id,
             new_figure=False,
             figure_size=new_figure_size,
@@ -2009,7 +2046,7 @@ def visualize_fitting_results(
         save_figure_wid.renderer.force_draw()
 
     @output.capture(clear_output=True, wait=True)
-    def plot_costs_function(name):
+    def plot_costs_function(name: str) -> None:
         # Get selected index
         im = image_number_wid.selected_values if n_fitting_results > 1 else 0
 
@@ -2018,7 +2055,7 @@ def visualize_fitting_results(
             renderer_options_wid.selected_values["zoom_one"] * 10,
             renderer_options_wid.selected_values["zoom_one"] * 3,
         )
-        save_figure_wid.renderer = fitting_results[im].plot_costs(
+        save_figure_wid.renderer = results[im].plot_costs(
             figure_id=save_figure_wid.renderer.figure_id,
             new_figure=False,
             figure_size=new_figure_size,
@@ -2026,7 +2063,7 @@ def visualize_fitting_results(
         save_figure_wid.renderer.force_draw()
 
     @output.capture(clear_output=True, wait=True)
-    def render_function(change):
+    def render_function(change: dict[str, Any]) -> None:
         # get selected object
         i = image_number_wid.selected_values if n_fitting_results > 1 else 0
 
@@ -2046,7 +2083,7 @@ def visualize_fitting_results(
         # get selected view function
         if (
             fitting_result_wid.result_iterations_tab.selected_index == 0
-            or not fitting_results[i].is_iterative
+            or not results[i].is_iterative
         ):
             # use view()
             # final shape colour
@@ -2057,7 +2094,7 @@ def visualize_fitting_results(
             initial_marker_face_colour = "b"
             initial_marker_edge_colour = "b"
             initial_line_colour = "b"
-            if fitting_results[i].initial_shape is not None:
+            if results[i].initial_shape is not None:
                 initial_marker_face_colour = tmp1["marker_face_colour"][1]
                 initial_marker_edge_colour = tmp1["marker_edge_colour"][1]
                 initial_line_colour = tmp2["line_colour"][1]
@@ -2065,8 +2102,8 @@ def visualize_fitting_results(
             gt_marker_face_colour = "y"
             gt_marker_edge_colour = "y"
             gt_line_colour = "y"
-            if fitting_results[i].gt_shape is not None:
-                if fitting_results[i].initial_shape is not None:
+            if results[i].gt_shape is not None:
+                if results[i].initial_shape is not None:
                     gt_marker_face_colour = tmp1["marker_face_colour"][2]
                     gt_marker_edge_colour = tmp1["marker_edge_colour"][2]
                     gt_line_colour = tmp2["line_colour"][2]
@@ -2075,7 +2112,7 @@ def visualize_fitting_results(
                     gt_marker_edge_colour = tmp1["marker_edge_colour"][1]
                     gt_line_colour = tmp2["line_colour"][1]
             # render
-            save_figure_wid.renderer = fitting_results[i].view(
+            save_figure_wid.renderer = results[i].view(
                 figure_id=save_figure_wid.renderer.figure_id,
                 new_figure=False,
                 render_markers=tmp1["render_markers"],
@@ -2122,7 +2159,7 @@ def visualize_fitting_results(
                 ]
 
             # render
-            save_figure_wid.renderer = fitting_results[i].view_iterations(
+            save_figure_wid.renderer = results[i].view_iterations(
                 figure_id=save_figure_wid.renderer.figure_id,
                 new_figure=False,
                 render_markers=tmp1["render_markers"],
@@ -2146,10 +2183,13 @@ def visualize_fitting_results(
         update_info({}, custom_info_callback=custom_info_callback)
 
     # Define function that updates info text
-    def update_info(change, custom_info_callback=None):
+    def update_info(
+        change: dict[str, Any],
+        custom_info_callback: Callable[[Result], Sequence[str]] | None = None,
+    ) -> None:
         # Get selected object
         im = image_number_wid.selected_values if n_fitting_results > 1 else 0
-        fr = fitting_results[im]
+        fr = results[im]
 
         # Errors
         text_per_line = []
@@ -2201,10 +2241,10 @@ def visualize_fitting_results(
     # Create renderer widget
     labels = ["Final"]
     default_colours = ["red"]
-    if fitting_results[0].initial_shape is not None:
+    if results[0].initial_shape is not None:
         labels.append("Initial")
         default_colours.append("blue")
-    if fitting_results[0].gt_shape is not None:
+    if results[0].gt_shape is not None:
         labels.append("Groundtruth")
         default_colours.append("yellow")
     renderer_options_wid = RendererOptionsWidget(
@@ -2248,9 +2288,7 @@ def visualize_fitting_results(
         description="Normalise",
     )
     error_box = ipywidgets.VBox([error_type_toggles, norm_type_toggles])
-    error_box.layout.display = (
-        "flex" if fitting_results[0].gt_shape is not None else "none"
-    )
+    error_box.layout.display = "flex" if results[0].gt_shape is not None else "none"
     error_type_toggles.observe(update_info, names="value", type="change")
     norm_type_toggles.observe(update_info, names="value", type="change")
     info_error_box = ipywidgets.HBox([info_wid, error_box])
@@ -2258,7 +2296,7 @@ def visualize_fitting_results(
     # Create save figure widget
     save_figure_wid = SaveMatplotlibFigureOptionsWidget()
 
-    def update_renderer_options(change):
+    def update_renderer_options(change: dict[str, Any]) -> None:
         # Get selected fitting result object
         i = image_number_wid.selected_values if n_fitting_results > 1 else 0
 
@@ -2266,9 +2304,9 @@ def visualize_fitting_results(
         if fitting_result_wid.result_iterations_tab.selected_index == 0:
             # We are at the Results tab
             labels = ["Final"]
-            if fitting_results[i].initial_shape is not None:
+            if results[i].initial_shape is not None:
                 labels.append("Initial")
-            if fitting_results[i].gt_shape is not None:
+            if results[i].gt_shape is not None:
                 labels.append("Groundtruth")
         else:
             # We are at the Iterations tab
@@ -2277,25 +2315,25 @@ def visualize_fitting_results(
                 labels = None
             else:
                 # The mode is 'Static'
-                n_digits = len(str(len(fitting_results[i].shapes)))
+                n_digits = len(str(len(results[i].shapes)))
                 labels = []
-                for j in list(range(len(fitting_results[i].shapes))):
-                    if j == 0 and fitting_results[i].initial_shape is not None:
+                for j in list(range(len(results[i].shapes))):
+                    if j == 0 and results[i].initial_shape is not None:
                         labels.append("Initial")
-                    elif j == len(fitting_results[i].shapes) - 1:
+                    elif j == len(results[i].shapes) - 1:
                         labels.append("Final")
                     else:
                         labels.append("iteration {:0{}d}".format(j, n_digits))
         renderer_options_wid.set_widget_state(labels=labels, allow_callback=False)
 
     n_shapes = None
-    if fitting_results[0].is_iterative:
-        n_shapes = len(fitting_results[0].shapes)
-    has_costs = fitting_results[0].is_iterative and fitting_results[0].costs is not None
+    if results[0].is_iterative:
+        n_shapes = len(results[0].shapes)
+    has_costs = results[0].is_iterative and results[0].costs is not None
     fitting_result_wid = IterativeResultOptionsWidget(
-        has_gt_shape=fitting_results[0].gt_shape is not None,
-        has_initial_shape=fitting_results[0].initial_shape is not None,
-        has_image=fitting_results[0].image is not None,
+        has_gt_shape=results[0].gt_shape is not None,
+        has_initial_shape=results[0].initial_shape is not None,
+        has_image=results[0].image is not None,
         n_shapes=n_shapes,
         has_costs=has_costs,
         render_function=render_function,
@@ -2308,7 +2346,7 @@ def visualize_fitting_results(
     # Group widgets
     if n_fitting_results > 1:
         # Define function that updates options' widgets state
-        def update_widgets(change):
+        def update_widgets(change: dict[str, Any]) -> None:
             # stop iterations animation
             fitting_result_wid.index_animation.stop_animation()
 
@@ -2317,15 +2355,13 @@ def visualize_fitting_results(
 
             # Update fitting result options
             n_shapes = None
-            if fitting_results[i].is_iterative:
-                n_shapes = len(fitting_results[i].shapes)
-            has_costs = (
-                fitting_results[i].is_iterative and fitting_results[i].costs is not None
-            )
+            if results[i].is_iterative:
+                n_shapes = len(results[i].shapes)
+            has_costs = results[i].is_iterative and results[i].costs is not None
             fitting_result_wid.set_widget_state(
-                has_gt_shape=fitting_results[i].gt_shape is not None,
-                has_initial_shape=fitting_results[i].initial_shape is not None,
-                has_image=fitting_results[i].image is not None,
+                has_gt_shape=results[i].gt_shape is not None,
+                has_initial_shape=results[i].initial_shape is not None,
+                has_image=results[i].image is not None,
                 n_shapes=n_shapes,
                 has_costs=has_costs,
                 allow_callback=False,
@@ -2374,7 +2410,7 @@ def visualize_fitting_results(
     if n_fitting_results > 1:
         # If animation is activated and the user selects the save figure tab,
         # then the animation stops.
-        def save_fig_tab_fun(change):
+        def save_fig_tab_fun(change: dict[str, Any]) -> None:
             if change["new"] == 3:
                 image_number_wid.pause_animation()
 
@@ -2382,7 +2418,7 @@ def visualize_fitting_results(
 
     # Set widget's style
     wid.box_style = main_style
-    wid.layout.border = "2px solid " + map_styles_to_hex_colours(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
 
     # Display final widget
     final_box = ipywidgets.Box([wid])
