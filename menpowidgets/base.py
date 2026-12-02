@@ -1489,12 +1489,14 @@ def visualize_patches(
         patches, list
     ):
         patches = [patches]
+    else:
+        patches = list(patches)  # converted below; the caller's list is left alone
 
     # Make sure that patch_centers is a list even with one shape
     if not isinstance(patch_centers, list):
         patch_centers = [patch_centers] * len(patches)
-    elif isinstance(patch_centers, list) and len(patch_centers) == 1:
-        patch_centers *= len(patches)
+    elif len(patch_centers) == 1:
+        patch_centers = patch_centers * len(patches)
 
     # Make sure all patch-based images are in the single array format
     for i in range(len(patches)):
@@ -1756,7 +1758,7 @@ def plot_graph(
     output.layout.align_self = "center"
     wid = ipywidgets.HBox([logo, plot_wid, output])
     wid.box_style = main_style
-    wid.layout.border = "2px solid" + style_colour(main_style)
+    wid.layout.border = "2px solid " + style_colour(main_style)
     plot_wid.container.border = "0px"
     final_box = ipywidgets.Box([wid])
     final_box.layout.display = "flex"
@@ -3215,7 +3217,7 @@ def webcam_widget(
         preview_style="warning",
         render_function=update,
     )
-    wid.container.layout.border = "2px solid" + style_colour("danger")
+    wid.container.layout.border = "2px solid " + style_colour("danger")
 
     # Display widget
     ipydisplay.display(wid)

@@ -22,6 +22,11 @@ return types; the rest are ``*args`` and ``**kwargs`` that pass through, and ipy
 of ints (it used to change the list it was given, and to leave a ``None`` in the type), and ``visualize_patch_appearance_model``
 and ``visualize_expert_ensemble`` no longer change the list of centres they are given.
 
+**Fixed.** The border of the ``plot_graph`` and webcam widgets was written ``2px solid#A52A2A`` (no space), which
+browsers ignore, so no border was drawn. ``LandmarkOptionsWidget`` took the default line and marker colours from
+the number of groups instead of the number of labels of the first group. ``visualize_patches`` no longer changes the
+lists of patches and centres it is given (a list of one set of centres was repeated in place).
+
 The package ships ``py.typed`` (`#50`_): mypy and other type checkers use its annotations in the code that
 uses it.
 
