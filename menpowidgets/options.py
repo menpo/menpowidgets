@@ -3101,11 +3101,7 @@ class LandmarkOptionsWidget(MenpoWidget):
                         "render_landmarks": True,
                     }
                 }
-                # Passes the whole list of per-group labels where one group's labels are
-                # expected (reported as a real bug; behaviour kept unchanged).
-                tmp = self.shape_options_wid.get_default_options(
-                    labels_keys  # type: ignore[arg-type]
-                )
+                tmp = self.shape_options_wid.get_default_options(labels_keys[0])
                 self.default_options[key]["lines"] = tmp["lines"]
                 self.default_options[key]["markers"] = tmp["markers"]
                 if self.type == "2D":
