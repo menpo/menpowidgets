@@ -22,13 +22,18 @@ return types; the rest are ``*args`` and ``**kwargs`` that pass through, and ipy
 of ints (it used to change the list it was given, and to leave a ``None`` in the type), and ``visualize_patch_appearance_model``
 and ``visualize_expert_ensemble`` no longer change the list of centres they are given.
 
+The package ships ``py.typed`` (`#50`_): mypy and other type checkers use its annotations in the code that
+uses it.
+
 Github Pull Requests
 ....................
+- `#50`_ Ship ``py.typed``, so that type checkers use the annotations (@patricksnape)
 - `#49`_ Annotate every function and check the types in CI (@patricksnape)
 - `#46`_ Read the number of components a model uses, not n_active_components (@patricksnape)
 
 .. _#46: https://github.com/menpo/menpowidgets/pull/46
 .. _#49: https://github.com/menpo/menpowidgets/pull/49
+.. _#50: https://github.com/menpo/menpowidgets/pull/50
 
 0.6.0 (2026/11/21)
 ------------------

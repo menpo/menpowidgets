@@ -35,7 +35,7 @@ dev = ["pytest>=8", "pytest-mock>=3", "ruff", "mypy", "scipy-stubs"]
 include = ["menpowidgets*"]
 
 [tool.setuptools.package-data]
-menpowidgets = ["logos/*", "js/*"]
+menpowidgets = ["logos/*", "js/*", "py.typed"]
 
 [tool.setuptools_scm]
 # The version comes from the vX.Y.Z git tag; the generated file replaces the old vendored miniver.
