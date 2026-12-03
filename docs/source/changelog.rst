@@ -16,6 +16,8 @@ menpo has them, ``n_components`` once they are gone (for menpofit's PDMs, that o
 ``.model``). The info text says "components in use" instead of "active components".
 This release works with menpo 0.12.1 and with menpo 0.13 (`#46`_).
 
+**Python 3.11 or newer** (it was 3.10), as for menpo 0.13. CI tests Python 3.11 and 3.15.
+
 **Type annotations** (`#49`_). Every function of menpowidgets is annotated (92% of the parameters and 99% of the
 return types; the rest are ``*args`` and ``**kwargs`` that pass through, and ipywidgets objects, which have no types) and
 ``mypy`` (``disallow_untyped_defs``) runs in CI against the types of menpo 0.13. ``check_n_parameters`` returns a new list

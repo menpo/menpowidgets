@@ -10,7 +10,7 @@ readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE.txt", "AUTHORS.txt"]
 authors = [{ name = "The Menpo Development Team" }]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "menpo>=0.12.1",  # 0.12.1 fixes the colour maps and subplot grids with Matplotlib >= 3.9
     "ipywidgets>=8",
