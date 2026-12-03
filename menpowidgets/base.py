@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, TYPE_CHECKING, cast
+from typing import Any, TYPE_CHECKING, TypeVar, cast
 
 from collections.abc import Callable, Sequence
 
@@ -17,7 +17,12 @@ import IPython.display as ipydisplay
 from menpo.base import name_of_callable
 from menpo.image import MaskedImage, Image
 from menpo.image.base import _convert_patches_list_to_single_array
-from menpo.shape import TriMesh, ColouredTriMesh, TexturedTriMesh
+from menpo.shape import (
+    TriMesh,
+    ColouredTriMesh,
+    TexturedTriMesh,
+    LabelledPointUndirectedGraph,
+)
 from menpo.visualize import print_dynamic
 from menpo.landmark import LandmarkManager
 from menpo.model import PCAModel
@@ -59,6 +64,8 @@ if TYPE_CHECKING:
     from menpo.visualize.viewmatplotlib import MatplotlibRenderer
     from pathlib import Path
 
+T = TypeVar("T")
+
 
 def _shape_mean(model: PCAModel) -> PointCloud:
     r"""The mean of a shape model (``PCAModel.mean`` is typed as a vectorizable)."""
@@ -88,6 +95,16 @@ def style_colour(style: str) -> str:
     colour = map_styles_to_hex_colours(style)
     assert colour is not None, f"unknown style {style!r}"
     return colour
+
+
+def _as_sequence(items: T | Sequence[T]) -> Sequence[T]:
+    r"""
+    The given items if they are a sized collection, otherwise a `list` with
+    the one given item.
+    """
+    if isinstance(items, Sized):
+        return cast("Sequence[T]", items)
+    return [items]
 
 
 def menpowidgets_src_dir_path() -> Path:
@@ -164,11 +181,10 @@ def visualize_shapes_2d(
         you come back to it.
     """
     # Make sure that shapes is a list even with one member
-    if not isinstance(shapes, Sized):
-        shapes = [shapes]
+    shape_list = _as_sequence(shapes)
 
     # Get the number of shapes
-    n_shapes = len(shapes)
+    n_shapes = len(shape_list)
 
     # Define the styling options
     main_style = "warning"
@@ -189,7 +205,8 @@ def visualize_shapes_2d(
         options.update(renderer_options_wid.selected_values["axes"])
 
         # Correct options based on the type of the shape
-        if hasattr(shapes[i], "labels"):
+        shape = shape_list[i]
+        if isinstance(shape, LabelledPointUndirectedGraph):
             # If the shape is a LabelledPointUndirectedGraph ...
             # ...use the legend options
             options.update(renderer_options_wid.selected_values["legend"])
@@ -200,7 +217,7 @@ def visualize_shapes_2d(
             marker_face_colour = []
             marker_edge_colour = []
             for lbl in options["with_labels"]:
-                idx = shapes[i].labels.index(lbl)  # type: ignore[attr-defined]  # labelled shapes only, checked with hasattr
+                idx = shape.labels.index(lbl)
                 line_colour.append(options["line_colour"][idx])
                 marker_face_colour.append(options["marker_face_colour"][idx])
                 marker_edge_colour.append(options["marker_edge_colour"][idx])
@@ -221,7 +238,7 @@ def visualize_shapes_2d(
         )
 
         # Render shape with selected options
-        save_figure_wid.renderer = shapes[i].view(
+        save_figure_wid.renderer = shape_list[i].view(
             figure_id=save_figure_wid.renderer.figure_id,
             new_figure=False,
             figure_size=new_figure_size,
@@ -232,7 +249,7 @@ def visualize_shapes_2d(
         save_figure_wid.renderer.force_draw()
 
         # Update info text widget
-        update_info(shapes[i], custom_info_callback=custom_info_callback)
+        update_info(shape_list[i], custom_info_callback=custom_info_callback)
 
     # Define function that updates the info text
     def update_info(
@@ -261,8 +278,8 @@ def visualize_shapes_2d(
 
     # If the object is a LabelledPointUndirectedGraph, grab the labels
     labels = None
-    if hasattr(shapes[0], "labels"):
-        labels = shapes[0].labels
+    if isinstance(shape_list[0], LabelledPointUndirectedGraph):
+        labels = shape_list[0].labels
 
     # Create widgets
     shape_options_wid = Shape2DOptionsWidget(
@@ -284,8 +301,8 @@ def visualize_shapes_2d(
         # Get current shape and check if it has labels
         i = change["new"]
         labels = None
-        if hasattr(shapes[i], "labels"):
-            labels = shapes[i].labels
+        if isinstance(shape_list[i], LabelledPointUndirectedGraph):
+            labels = shape_list[i].labels
 
         # Update shape options
         shape_options_wid.set_widget_state(labels=labels, allow_callback=True)
@@ -379,11 +396,10 @@ def visualize_shapes_3d(
         custom message will be printed in a separate line.
     """
     # Make sure that shapes is a list even with one member
-    if not isinstance(shapes, Sized):
-        shapes = [shapes]
+    shape_list = _as_sequence(shapes)
 
     # Get the number of shapes
-    n_shapes = len(shapes)
+    n_shapes = len(shape_list)
 
     # Define the styling options
     main_style = "warning"
@@ -400,11 +416,11 @@ def visualize_shapes_3d(
         i = shape_number_wid.selected_values if n_shapes > 1 else 0
 
         # Update info text widget
-        update_info(shapes[i], custom_info_callback=custom_info_callback)
+        update_info(shape_list[i], custom_info_callback=custom_info_callback)
 
         # Create options dictionary
         options: dict[str, Any] = {}
-        if isinstance(shapes[i], TriMesh):
+        if isinstance(shape_list[i], TriMesh):
             # Note that 3D TriMesh has a totally different set of options
             # compared to any other PointCloud or PointGraph. However, in order
             # for visualize_shapes_3d to support TriMeshes, we simply use the
@@ -435,7 +451,8 @@ def visualize_shapes_3d(
             options.update(renderer_options_wid.selected_values["numbering_3d"])
 
             # Correct options based on the type of the shape
-            if hasattr(shapes[i], "labels"):
+            shape = shape_list[i]
+            if isinstance(shape, LabelledPointUndirectedGraph):
                 # If the shape is a LabelledPointUndirectedGraph ...
                 # ...use with_labels
                 options["with_labels"] = shape_options_wid.selected_values[
@@ -445,7 +462,7 @@ def visualize_shapes_3d(
                 line_colour = []
                 marker_colour = []
                 for lbl in options["with_labels"]:
-                    idx = shapes[i].labels.index(lbl)  # type: ignore[attr-defined]  # labelled shapes only, checked with hasattr
+                    idx = shape.labels.index(lbl)
                     line_colour.append(options["line_colour"][idx])
                     marker_colour.append(options["marker_colour"][idx])
                 options["line_colour"] = line_colour
@@ -457,7 +474,7 @@ def visualize_shapes_3d(
                 options["marker_colour"] = options["marker_colour"][0]
 
         # Render shape with selected options
-        save_figure_wid.renderer = shapes[i].view(
+        save_figure_wid.renderer = shape_list[i].view(
             figure_id=save_figure_wid.renderer.figure_id,
             new_figure=False,
             alpha=1.0,
@@ -500,8 +517,8 @@ def visualize_shapes_3d(
 
     # If the object is a LabelledPointUndirectedGraph, grab the labels
     labels = None
-    if hasattr(shapes[0], "labels"):
-        labels = shapes[0].labels
+    if isinstance(shape_list[0], LabelledPointUndirectedGraph):
+        labels = shape_list[0].labels
 
     # Create widgets
     shape_options_wid = Shape3DOptionsWidget(
@@ -520,8 +537,8 @@ def visualize_shapes_3d(
             # Get current shape and check if it has labels
             i = change["new"]
             labels = None
-            if hasattr(shapes[i], "labels"):
-                labels = shapes[i].labels
+            if isinstance(shape_list[i], LabelledPointUndirectedGraph):
+                labels = shape_list[i].labels
 
             # Update shape options
             shape_options_wid.set_widget_state(labels=labels, allow_callback=True)
@@ -635,7 +652,7 @@ def visualize_landmarks_2d(
             options.update(renderer_options_wid.selected_values["axes"])
 
             # Correct options based on the type of the shape
-            if hasattr(shape, "labels"):
+            if isinstance(shape, LabelledPointUndirectedGraph):
                 # If the shape is a LabelledPointUndirectedGraph ...
                 # ...use the legend options
                 options.update(renderer_options_wid.selected_values["legend"])
@@ -879,7 +896,7 @@ def visualize_landmarks_3d(
                 options.update(renderer_options_wid.selected_values["numbering_3d"])
 
                 # Correct options based on the type of the shape
-                if hasattr(shape, "labels"):
+                if isinstance(shape, LabelledPointUndirectedGraph):
                     # If the shape is a LabelledPointUndirectedGraph ...
                     # ...use with_labels
                     options["with_labels"] = landmark_options_wid.selected_values[
@@ -1073,11 +1090,10 @@ def visualize_meshes_3d(
         you come back to it.
     """
     # Make sure that meshes is a list even with one member
-    if not isinstance(meshes, Sized):
-        meshes = [meshes]
+    mesh_list = _as_sequence(meshes)
 
     # Get the number of meshes
-    n_meshes = len(meshes)
+    n_meshes = len(mesh_list)
 
     # Define the styling options
     main_style = "warning"
@@ -1099,10 +1115,10 @@ def visualize_meshes_3d(
         i = mesh_number_wid.selected_values if n_meshes > 1 else 0
 
         # Update info text widget
-        update_info(meshes[i], custom_info_callback=custom_info_callback)
+        update_info(mesh_list[i], custom_info_callback=custom_info_callback)
 
         # Render instance
-        save_figure_wid.renderer = meshes[i].view(
+        save_figure_wid.renderer = mesh_list[i].view(
             figure_id=save_figure_wid.renderer.figure_id,
             new_figure=False,
             **mesh_options_wid.selected_values,
@@ -1147,8 +1163,8 @@ def visualize_meshes_3d(
     # Create widgets
     mesh_options_wid = Mesh3DOptionsWidget(
         textured=(
-            isinstance(meshes[0], ColouredTriMesh)
-            or isinstance(meshes[0], TexturedTriMesh)
+            isinstance(mesh_list[0], ColouredTriMesh)
+            or isinstance(mesh_list[0], TexturedTriMesh)
         ),
         render_function=render_function,
     )
@@ -1164,8 +1180,8 @@ def visualize_meshes_3d(
             # Update shape options
             mesh_options_wid.set_widget_state(
                 textured=(
-                    isinstance(meshes[i], ColouredTriMesh)
-                    or isinstance(meshes[i], TexturedTriMesh)
+                    isinstance(mesh_list[i], ColouredTriMesh)
+                    or isinstance(mesh_list[i], TexturedTriMesh)
                 ),
                 allow_callback=True,
             )
@@ -1241,11 +1257,10 @@ def visualize_images(
         will be printed in a separate line.
     """
     # Make sure that images is a list even with one member
-    if not isinstance(images, Sized):
-        images = [images]
+    image_list = _as_sequence(images)
 
     # Get the number of images
-    n_images = len(images)
+    n_images = len(image_list)
 
     # Define the styling options
     main_style = "info"
@@ -1259,7 +1274,7 @@ def visualize_images(
         g = landmark_options_wid.selected_values["landmarks"]["group"]
 
         # check if image is masked
-        image_is_masked = isinstance(images[i], MaskedImage)
+        image_is_masked = isinstance(image_list[i], MaskedImage)
 
         # Create options dictionary
         options: dict[str, Any] = {}
@@ -1272,14 +1287,17 @@ def visualize_images(
         options.update(landmark_options_wid.selected_values["landmarks"])
 
         # Correct options based on the type of the shape
-        if images[i].has_landmarks and hasattr(images[i].landmarks[g], "labels"):
+        landmarks_group = (
+            image_list[i].landmarks[g] if image_list[i].has_landmarks else None
+        )
+        if isinstance(landmarks_group, LabelledPointUndirectedGraph):
             # If the shape is a LabelledPointUndirectedGraph ...
             # ...correct colours
             line_colour = []
             marker_face_colour = []
             marker_edge_colour = []
             for lbl in options["with_labels"]:
-                id = images[i].landmarks[g].labels.index(lbl)  # type: ignore[union-attr]  # labelled groups only, checked with hasattr
+                id = landmarks_group.labels.index(lbl)
                 line_colour.append(options["line_colour"][id])
                 marker_face_colour.append(options["marker_face_colour"][id])
                 marker_edge_colour.append(options["marker_edge_colour"][id])
@@ -1301,7 +1319,7 @@ def visualize_images(
 
         # Render shape with selected options
         save_figure_wid.renderer = render_image(
-            image=images[i],
+            image=image_list[i],
             renderer=save_figure_wid.renderer,
             image_is_masked=image_is_masked,
             figure_size=new_figure_size,
@@ -1310,7 +1328,7 @@ def visualize_images(
 
         # Update info
         update_info(
-            images[i], image_is_masked, g, custom_info_callback=custom_info_callback
+            image_list[i], image_is_masked, g, custom_info_callback=custom_info_callback
         )
 
     # Define function that updates the info text
@@ -1353,11 +1371,11 @@ def visualize_images(
         info_wid.set_widget_state(text_per_line=text_per_line)
 
     # Create widgets
-    groups_keys, labels_keys = extract_groups_labels_from_image(images[0])
+    groups_keys, labels_keys = extract_groups_labels_from_image(image_list[0])
     first_label = labels_keys[0] if labels_keys else None
     image_options_wid = ImageOptionsWidget(
-        n_channels=images[0].n_channels,
-        image_is_masked=isinstance(images[0], MaskedImage),
+        n_channels=image_list[0].n_channels,
+        image_is_masked=isinstance(image_list[0], MaskedImage),
         render_function=render_function,
     )
     landmark_options_wid = LandmarkOptionsWidget(
@@ -1380,7 +1398,7 @@ def visualize_images(
     def update_widgets(change: dict[str, Any]) -> None:
         # Get new groups and labels, then update landmark options
         i = image_number_wid.selected_values
-        g_keys, l_keys = extract_groups_labels_from_image(images[i])
+        g_keys, l_keys = extract_groups_labels_from_image(image_list[i])
 
         # Update landmarks options
         landmark_options_wid.set_widget_state(
@@ -1389,8 +1407,8 @@ def visualize_images(
 
         # Update channels options
         image_options_wid.set_widget_state(
-            n_channels=images[i].n_channels,
-            image_is_masked=isinstance(images[i], MaskedImage),
+            n_channels=image_list[i].n_channels,
+            image_is_masked=isinstance(image_list[i], MaskedImage),
             allow_callback=True,
         )
 
@@ -1759,7 +1777,6 @@ def plot_graph(
     wid = ipywidgets.HBox([logo, plot_wid, output])
     wid.box_style = main_style
     wid.layout.border = "2px solid " + style_colour(main_style)
-    plot_wid.container.border = "0px"
     final_box = ipywidgets.Box([wid])
     final_box.layout.display = "flex"
     ipydisplay.display(final_box)
@@ -1892,7 +1909,7 @@ def visualize_shape_model_2d(
         options.update(renderer_options_wid.selected_values["axes"])
 
         # Correct options based on the type of the shape
-        if hasattr(mean, "labels"):
+        if isinstance(mean, LabelledPointUndirectedGraph):
             # If the shape is a LabelledPointUndirectedGraph ...
             # ...use the legend options
             options.update(renderer_options_wid.selected_values["legend"])
@@ -2118,8 +2135,9 @@ def visualize_shape_model_2d(
         continuous_update=True,
     )
     labels = None
-    if hasattr(_shape_mean(shape_models[0]), "labels"):
-        labels = _shape_mean(shape_models[0]).labels  # type: ignore[attr-defined]  # labelled shapes only, checked with hasattr
+    mean = _shape_mean(shape_models[0])
+    if isinstance(mean, LabelledPointUndirectedGraph):
+        labels = mean.labels
     shape_options_wid = Shape2DOptionsWidget(
         labels=labels, render_function=render_function
     )
@@ -2272,7 +2290,7 @@ def visualize_shape_model_3d(
             options.update(shape_options_wid.selected_values["markers"])
             options.update(renderer_options_wid.selected_values["numbering_3d"])
             # Correct options based on the type of the shape
-            if hasattr(instance, "labels"):
+            if isinstance(instance, LabelledPointUndirectedGraph):
                 # If the shape is a LabelledPointUndirectedGraph ...
                 # ...use with_labels
                 options["with_labels"] = shape_options_wid.selected_values[
@@ -2353,8 +2371,9 @@ def visualize_shape_model_3d(
         )
     else:
         labels = None
-        if hasattr(_shape_mean(shape_models[0]), "labels"):
-            labels = _shape_mean(shape_models[0]).labels  # type: ignore[attr-defined]  # labelled shapes only, checked with hasattr
+        mean = _shape_mean(shape_models[0])
+        if isinstance(mean, LabelledPointUndirectedGraph):
+            labels = mean.labels
         shape_options_wid = Shape3DOptionsWidget(
             labels=labels, render_function=render_function
         )
@@ -2512,14 +2531,15 @@ def visualize_appearance_model(
         options.update(landmark_options_wid.selected_values["landmarks"])
 
         # Correct options based on the type of the shape
-        if instance.has_landmarks and hasattr(instance.landmarks[g], "labels"):
+        landmarks_group = instance.landmarks[g] if instance.has_landmarks else None
+        if isinstance(landmarks_group, LabelledPointUndirectedGraph):
             # If the shape is a LabelledPointUndirectedGraph ...
             # ...correct colours
             line_colour = []
             marker_face_colour = []
             marker_edge_colour = []
             for lbl in options["with_labels"]:
-                id = instance.landmarks[g].labels.index(lbl)  # type: ignore[union-attr]  # labelled groups only, checked with hasattr
+                id = landmarks_group.labels.index(lbl)
                 line_colour.append(options["line_colour"][id])
                 marker_face_colour.append(options["marker_face_colour"][id])
                 marker_edge_colour.append(options["marker_edge_colour"][id])

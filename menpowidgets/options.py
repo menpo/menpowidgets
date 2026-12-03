@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, TypeVar, cast
 
 import asyncio
 import ipywidgets
@@ -53,6 +53,8 @@ if TYPE_CHECKING:
     from menpo.visualize.types import Limits
     from menpo.visualize.base import Renderer
     from menpo.visualize.viewmatplotlib import MatplotlibRenderer
+
+W = TypeVar("W", bound=MenpoWidget)
 
 
 class AnimationOptionsWidget(MenpoWidget):
@@ -800,7 +802,6 @@ class Shape2DOptionsWidget(MenpoWidget):
 
         """
         self.container.box_style = style
-        self.container.border = "0px"
         self.labels_options_wid.container.box_style = suboptions_style
         if suboptions_style != "" or style != "":
             self.labels_options_wid.set_buttons_style("primary")
@@ -1193,7 +1194,6 @@ class Shape3DOptionsWidget(MenpoWidget):
 
         """
         self.container.box_style = style
-        self.container.border = "0px"
         self.labels_options_wid.container.box_style = suboptions_style
         if suboptions_style != "" or style != "":
             self.labels_options_wid.set_buttons_style("primary")
@@ -1537,7 +1537,6 @@ class Mesh3DOptionsWidget(MenpoWidget):
 
         """
         self.container.box_style = style
-        self.container.border = "0px"
 
     def set_widget_state(self, textured: bool, allow_callback: bool = True) -> None:
         r"""
@@ -1981,6 +1980,13 @@ class RendererOptionsWidget(MenpoWidget):
         for wid in self.options_widgets:
             wid.unobserve(self._save_options, names="selected_values", type="change")
 
+    def tab_widget(self, i: int, cls: type[W]) -> W:
+        r"""
+        The options widget of the ``i``-th tab, which is a `cls` (the class
+        that the name of the tab in ``self.options_tabs`` creates).
+        """
+        return cast(W, self.options_widgets[i])
+
     def get_key(self, labels: list[str] | None) -> str:
         r"""
         Function that returns a unique key based on the provided labels.
@@ -2194,48 +2200,40 @@ class RendererOptionsWidget(MenpoWidget):
                 ============= ============================
 
         """
-        for w in self.options_widgets:
-            # w.box_style = style
-            w.border = "0px"
         self.container.box_style = style
-        self.container.border = "0px"
         for i, o in enumerate(self.options_tabs):
             if o == "lines_matplotlib":
-                tmp = self.options_widgets[i].line_colour_widget
+                tmp = self.tab_widget(i, LineMatplotlibOptionsWidget).line_colour_widget
                 tmp.apply_to_all_button.button_style = style
             elif o == "lines_3d":
-                tmp = self.options_widgets[i].line_colour_widget
+                tmp = self.tab_widget(i, Line3dOptionsWidget).line_colour_widget
                 tmp.apply_to_all_button.button_style = style
             elif o == "markers_matplotlib":
-                tmp = self.options_widgets[i].marker_face_colour_widget
+                markers = self.tab_widget(i, MarkerMatplotlibOptionsWidget)
+                tmp = markers.marker_face_colour_widget
                 tmp.apply_to_all_button.button_style = style
-                tmp = self.options_widgets[i].marker_edge_colour_widget
+                tmp = markers.marker_edge_colour_widget
                 tmp.apply_to_all_button.button_style = style
             elif o == "markers_3d":
-                tmp = self.options_widgets[i].marker_colour_widget
+                tmp = self.tab_widget(i, Marker3dOptionsWidget).marker_colour_widget
                 tmp.apply_to_all_button.button_style = style
             elif o == "zoom_two":
-                self.options_widgets[i].x_button_minus.button_style = "primary"
-                self.options_widgets[i].x_button_plus.button_style = "primary"
-                self.options_widgets[i].y_button_minus.button_style = "primary"
-                self.options_widgets[i].y_button_plus.button_style = "primary"
-                self.options_widgets[i].lock_aspect_button.button_style = "warning"
+                zoom_two = self.tab_widget(i, ZoomTwoScalesWidget)
+                zoom_two.x_button_minus.button_style = "primary"
+                zoom_two.x_button_plus.button_style = "primary"
+                zoom_two.y_button_minus.button_style = "primary"
+                zoom_two.y_button_plus.button_style = "primary"
+                zoom_two.lock_aspect_button.button_style = "warning"
             elif o == "zoom_one":
-                self.options_widgets[i].button_minus.button_style = "primary"
-                self.options_widgets[i].button_plus.button_style = "primary"
+                zoom_one = self.tab_widget(i, ZoomOneScaleWidget)
+                zoom_one.button_minus.button_style = "primary"
+                zoom_one.button_plus.button_style = "primary"
             elif o == "axes":
-                self.options_widgets[
-                    i
-                ].axes_ticks_widget.axes_x_ticks_toggles.button_style = "primary"
-                self.options_widgets[
-                    i
-                ].axes_ticks_widget.axes_y_ticks_toggles.button_style = "primary"
-                self.options_widgets[
-                    i
-                ].axes_limits_widget.axes_x_limits_toggles.button_style = "primary"
-                self.options_widgets[
-                    i
-                ].axes_limits_widget.axes_y_limits_toggles.button_style = "primary"
+                axes = self.tab_widget(i, AxesOptionsWidget)
+                axes.axes_ticks_widget.axes_x_ticks_toggles.button_style = "primary"
+                axes.axes_ticks_widget.axes_y_ticks_toggles.button_style = "primary"
+                axes.axes_limits_widget.axes_x_limits_toggles.button_style = "primary"
+                axes.axes_limits_widget.axes_y_limits_toggles.button_style = "primary"
 
     def set_widget_state(
         self, labels: list[str] | None, allow_callback: bool = True
@@ -2272,28 +2270,28 @@ class RendererOptionsWidget(MenpoWidget):
             # Update subwidgets
             if "lines_matplotlib" in self.options_tabs:
                 i = self.options_tabs.index("lines_matplotlib")
-                self.options_widgets[i].set_widget_state(
+                self.tab_widget(i, LineMatplotlibOptionsWidget).set_widget_state(
                     renderer_options["lines_matplotlib"],
                     labels=labels,
                     allow_callback=False,
                 )
             if "lines_3d" in self.options_tabs:
                 i = self.options_tabs.index("lines_3d")
-                self.options_widgets[i].set_widget_state(
+                self.tab_widget(i, Line3dOptionsWidget).set_widget_state(
                     renderer_options["lines_3d"],
                     labels=labels,
                     allow_callback=False,
                 )
             if "markers_matplotlib" in self.options_tabs:
                 i = self.options_tabs.index("markers_matplotlib")
-                self.options_widgets[i].set_widget_state(
+                self.tab_widget(i, MarkerMatplotlibOptionsWidget).set_widget_state(
                     renderer_options["markers_matplotlib"],
                     labels=labels,
                     allow_callback=False,
                 )
             if "markers_3d" in self.options_tabs:
                 i = self.options_tabs.index("markers_3d")
-                self.options_widgets[i].set_widget_state(
+                self.tab_widget(i, Marker3dOptionsWidget).set_widget_state(
                     renderer_options["markers_3d"],
                     labels=labels,
                     allow_callback=False,
@@ -2682,7 +2680,6 @@ class ImageOptionsWidget(MenpoWidget):
                 ============= ============================
         """
         self.container.box_style = style
-        self.container.border = "0px"
 
     def set_widget_state(
         self,
@@ -3033,7 +3030,6 @@ class LandmarkOptionsWidget(MenpoWidget):
 
         """
         self.container.box_style = style
-        self.container.border = "0px"
 
     def get_key(
         self, group_keys: list[str] | None, labels_keys: list[list[str] | None] | None
@@ -3307,7 +3303,6 @@ class TextPrintWidget(ipywidgets.Box):
                 ============= ==================
         """
         self.container.box_style = style
-        self.container.border = "0px"
 
     def set_widget_state(self, text_per_line: list[str]) -> None:
         r"""
@@ -3621,7 +3616,6 @@ class SaveMatplotlibFigureOptionsWidget(ipywidgets.Box):
                 ============= ==================
         """
         self.container.box_style = style
-        self.container.border = "0px"
         self.save_button.button_style = "primary"
 
 
@@ -3849,7 +3843,6 @@ class Save3dFigureOptionsWidget(ipywidgets.Box):
                 ============= ==================
         """
         self.container.box_style = style
-        self.container.border = "0px"
         self.save_button.button_style = "primary"
 
 
@@ -4273,7 +4266,6 @@ class PatchOptionsWidget(MenpoWidget):
                 ============= ==================
         """
         self.container.box_style = style
-        self.container.border = "0px"
 
     def set_widget_state(
         self, n_patches: int, n_offsets: int, allow_callback: bool = True
@@ -4886,7 +4878,6 @@ class PlotMatplotlibOptionsWidget(MenpoWidget):
                 ============= ==================
         """
         self.container.box_style = style
-        self.container.border = "0px"
         tmp_style = "primary"
         self.zoom_wid.x_button_minus.button_style = tmp_style
         self.zoom_wid.x_button_plus.button_style = tmp_style
@@ -5407,7 +5398,6 @@ class LinearModelParametersWidget(MenpoWidget):
                 ============= ==================
         """
         self.container.box_style = style
-        self.container.border = "0px"
         self.play_button.button_style = "success"
         self.stop_button.button_style = "danger"
         self.fast_forward_button.button_style = "info"
@@ -5733,7 +5723,6 @@ class CameraSnapshotWidget(MenpoWidget):
                 self.camera_wid.canvas_width, self.camera_wid.canvas_height
             )
         )
-        self.resolution_text.font_family = "monospace"
         self.zoom_and_resolution_box = ipywidgets.HBox(
             [self.zoom_widget, self.resolution_text]
         )
@@ -5884,10 +5873,7 @@ class CameraSnapshotWidget(MenpoWidget):
                 ============= ==================
         """
         self.container.box_style = style
-        self.container.border = "0px"
         self.preview.box_style = preview_style
-        self.preview.border = "2px solid"
-        self.camera_logo_box.border = "0px"
         if style != "" or preview_style != "":
             self.snapshot_but.button_style = "primary"
             self.close_but.button_style = "danger"
