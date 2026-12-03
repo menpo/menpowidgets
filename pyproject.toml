@@ -29,7 +29,7 @@ Source = "https://github.com/menpo/menpowidgets"
 Documentation = "https://menpowidgets.readthedocs.io/en/stable/"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-mock>=3", "ruff", "mypy", "scipy-stubs"]
+dev = ["pytest>=8", "pytest-mock>=3", "ruff", "mypy", "scipy-stubs", "ty"]
 
 [tool.setuptools.packages.find]
 include = ["menpowidgets*"]
@@ -56,7 +56,7 @@ select = ["E9", "F"]
 ignore = ["F401", "F403", "F405", "F841"]
 
 [tool.mypy]
-python_version = "3.12"
+# no python_version: mypy checks against the Python it runs on, and CI runs it on every version we test
 files = ["menpowidgets"]
 # the tests build odd arguments on purpose
 exclude = ["/test/", "_test\\.py$"]
@@ -82,3 +82,11 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = ["menpowidgets._version"]
 ignore_errors = true
+
+[tool.ty.src]
+include = ["menpowidgets"]
+exclude = ["menpowidgets/_version.py"]
+
+[tool.ty.analysis]
+# optional dependencies, as in mypy's ignore_missing_imports above
+allowed-unresolved-imports = ["menpofit", "menpofit.**", "menpo3d", "menpo3d.**"]
