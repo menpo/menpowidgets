@@ -28,6 +28,8 @@ and ``visualize_expert_ensemble`` no longer change the list of centres they are 
 browsers ignore, so no border was drawn. ``LandmarkOptionsWidget`` took the default line and marker colours from
 the number of groups instead of the number of labels of the first group. ``visualize_patches`` no longer changes the
 lists of patches and centres it is given (a list of one set of centres was repeated in place).
+``visualize_expert_ensemble`` given a list of centres raised an ``UnboundLocalError`` (it read the list it was
+about to build).
 
 The package ships ``py.typed`` (`#50`_): mypy and other type checkers use its annotations in the code that
 uses it.

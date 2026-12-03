@@ -1618,7 +1618,7 @@ def visualize_expert_ensemble(
     centers_list: list[PointCloud]
     if not isinstance(centers, list):
         centers_list = [centers] * n_levels
-    elif len(centers_list) == 1:
+    elif len(centers) == 1:
         centers_list = centers * n_levels
     else:
         centers_list = centers
