@@ -8,6 +8,7 @@ import binascii
 
 import ipywidgets
 import numpy as np
+from menpo.shape import LabelledPointUndirectedGraph
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine, Sequence
@@ -68,13 +69,13 @@ class FigureOutput(ipywidgets.Output):
         import matplotlib.pyplot as plt
 
         self._plt_show = plt.show
-        plt.show = lambda *args, **kwargs: None
+        plt.show = lambda *args, **kwargs: None  # ty: ignore[invalid-assignment]  # monkeypatched while capturing
         return super().__enter__()
 
     def __exit__(self, etype: Any, evalue: Any, tb: Any) -> Any:
         import matplotlib.pyplot as plt
 
-        plt.show = self._plt_show
+        plt.show = self._plt_show  # ty: ignore[invalid-assignment]  # restores the monkeypatched function
         result = super().__exit__(etype, evalue, tb)
         if etype is None:
             self._show_open_figures()
@@ -847,7 +848,7 @@ def extract_group_labels_from_landmarks(
         labels_keys = []
         for g in groups_keys:
             group = landmark_manager[g]
-            if hasattr(group, "labels"):
+            if isinstance(group, LabelledPointUndirectedGraph):
                 labels_keys.append(group.labels)
             else:
                 labels_keys.append(None)

@@ -55,11 +55,10 @@ class LogoWidget(ipywidgets.Box):
         from menpowidgets.base import menpowidgets_src_dir_path
         import menpo.io as mio
 
-        # Try to only load the logo once
-        global MENPO_LOGO_SCALE
         logos_path = menpowidgets_src_dir_path() / "logos"
         width = 50
         height = 66.5
+        # Try to only load the logo once
         if style == "":
             global MENPO_MINIMAL_LOGO
             if MENPO_MINIMAL_LOGO is None:
@@ -198,7 +197,8 @@ class SwitchWidget(MenpoWidget):
 
         # Set functionality
         def save_value(change: dict[str, Any]) -> None:
-            if self.switch_type == "toggle":
+            # the toggle switch_type is the ToggleButton
+            if isinstance(self.button_wid, ipywidgets.ToggleButton):
                 if change["new"]:
                     self.button_wid.button_style = "success"
                 else:
@@ -1604,7 +1604,9 @@ class ZoomOneScaleWidget(MenpoWidget):
         self.zoom_slider.observe(save_zoom_slider, names="value", type="change")
 
         def value_plus(name: Any) -> None:
-            tmp_val = float(self.zoom_text.value) + self.zoom_slider.step
+            step = self.zoom_slider.step
+            assert step is not None  # the zoom sliders are made with a step
+            tmp_val = float(self.zoom_text.value) + step
             if tmp_val > self.zoom_slider.max:
                 self.zoom_slider.value = "{:.2f}".format(self.zoom_slider.max)
             else:
@@ -1613,7 +1615,9 @@ class ZoomOneScaleWidget(MenpoWidget):
         self.button_plus.on_click(value_plus)
 
         def value_minus(name: Any) -> None:
-            tmp_val = float(self.zoom_text.value) - self.zoom_slider.step
+            step = self.zoom_slider.step
+            assert step is not None  # the zoom sliders are made with a step
+            tmp_val = float(self.zoom_text.value) - step
             if tmp_val < self.zoom_slider.min:
                 self.zoom_slider.value = "{:.2f}".format(self.zoom_slider.min)
             else:
@@ -1850,7 +1854,9 @@ class ZoomTwoScalesWidget(MenpoWidget):
         self.y_zoom_text.on_submit(save_zoom_text_y)
 
         def x_value_plus(name: Any) -> None:
-            tmp_val = float(self.x_zoom_text.value) + self.x_zoom_slider.step
+            step = self.x_zoom_slider.step
+            assert step is not None  # the zoom sliders are made with a step
+            tmp_val = float(self.x_zoom_text.value) + step
             if tmp_val > self.x_zoom_slider.max:
                 self.x_zoom_slider.value = "{:.2f}".format(self.x_zoom_slider.max)
             else:
@@ -1859,7 +1865,9 @@ class ZoomTwoScalesWidget(MenpoWidget):
         self.x_button_plus.on_click(x_value_plus)
 
         def x_value_minus(name: Any) -> None:
-            tmp_val = float(self.x_zoom_text.value) - self.x_zoom_slider.step
+            step = self.x_zoom_slider.step
+            assert step is not None  # the zoom sliders are made with a step
+            tmp_val = float(self.x_zoom_text.value) - step
             if tmp_val < self.x_zoom_slider.min:
                 self.x_zoom_slider.value = "{:.2f}".format(self.x_zoom_slider.min)
             else:
@@ -1868,7 +1876,9 @@ class ZoomTwoScalesWidget(MenpoWidget):
         self.x_button_minus.on_click(x_value_minus)
 
         def y_value_plus(name: Any) -> None:
-            tmp_val = float(self.y_zoom_text.value) + self.y_zoom_slider.step
+            step = self.y_zoom_slider.step
+            assert step is not None  # the zoom sliders are made with a step
+            tmp_val = float(self.y_zoom_text.value) + step
             if tmp_val > self.y_zoom_slider.max:
                 self.y_zoom_slider.value = "{:.2f}".format(self.y_zoom_slider.max)
             else:
@@ -1877,7 +1887,9 @@ class ZoomTwoScalesWidget(MenpoWidget):
         self.y_button_plus.on_click(y_value_plus)
 
         def y_value_minus(name: Any) -> None:
-            tmp_val = float(self.y_zoom_text.value) - self.y_zoom_slider.step
+            step = self.y_zoom_slider.step
+            assert step is not None  # the zoom sliders are made with a step
+            tmp_val = float(self.y_zoom_text.value) - step
             if tmp_val < self.y_zoom_slider.min:
                 self.y_zoom_slider.value = "{:.2f}".format(self.y_zoom_slider.min)
             else:
@@ -1954,13 +1966,9 @@ class ZoomTwoScalesWidget(MenpoWidget):
             self.remove_render_function()
 
             # update widgets
-            self.x_zoom_text.min = zoom_options["min"]
             self.x_zoom_slider.min = zoom_options["min"]
-            self.y_zoom_text.min = zoom_options["min"]
             self.y_zoom_slider.min = zoom_options["min"]
-            self.x_zoom_text.max = zoom_options["max"]
             self.x_zoom_slider.max = zoom_options["max"]
-            self.y_zoom_text.max = zoom_options["max"]
             self.y_zoom_slider.max = zoom_options["max"]
             self.x_zoom_slider.step = zoom_options["step"]
             self.y_zoom_slider.step = zoom_options["step"]
@@ -3396,7 +3404,7 @@ class AxesLimitsWidget(MenpoWidget):
             percentage_visible = False
             range_initial_value: Sequence[float] = [0.0, 100.0]
             range_visible = False
-        elif isinstance(axes_x_limits, float):
+        elif isinstance(axes_x_limits, (int, float)):
             toggles_initial_value = "percentage"
             percentage_initial_value = [axes_x_limits]
             percentage_visible = True
@@ -3440,7 +3448,7 @@ class AxesLimitsWidget(MenpoWidget):
             percentage_visible = False
             range_initial_value = [0.0, 100.0]
             range_visible = False
-        elif isinstance(axes_y_limits, float):
+        elif isinstance(axes_y_limits, (int, float)):
             toggles_initial_value = "percentage"
             percentage_initial_value = [axes_y_limits]
             percentage_visible = True
@@ -3599,7 +3607,7 @@ class AxesLimitsWidget(MenpoWidget):
             # update
             if axes_x_limits is None:
                 self.axes_x_limits_toggles.value = "auto"
-            elif isinstance(axes_x_limits, float):
+            elif isinstance(axes_x_limits, (int, float)):
                 self.axes_x_limits_toggles.value = "percentage"
                 self.axes_x_limits_percentage.set_widget_state(
                     [axes_x_limits], allow_callback=False
@@ -3611,7 +3619,7 @@ class AxesLimitsWidget(MenpoWidget):
                 )
             if axes_y_limits is None:
                 self.axes_y_limits_toggles.value = "auto"
-            elif isinstance(axes_y_limits, float):
+            elif isinstance(axes_y_limits, (int, float)):
                 self.axes_y_limits_toggles.value = "percentage"
                 self.axes_y_limits_percentage.set_widget_state(
                     [axes_y_limits], allow_callback=False

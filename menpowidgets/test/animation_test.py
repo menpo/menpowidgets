@@ -75,7 +75,7 @@ def test_model_parameters_animation_can_be_stopped():
         assert widget.reset_button.disabled  # and the controls were locked
         widget.stop_animation()
         await asyncio.sleep(0.3)
-        assert widget._animation_task.done()
+        assert widget._animation_task.done()  # ty: ignore[missing-attribute]  # set by start_animation
         assert not widget.reset_button.disabled
 
     run(scenario())
@@ -96,7 +96,7 @@ def test_play_updates_the_figure_without_the_kernel_routing_output():
 
     shown = []
     original = IPython.display.display
-    IPython.display.display = lambda *a, **k: shown.extend(a)
+    IPython.display.display = lambda *a, **k: shown.extend(a)  # ty: ignore[invalid-assignment]  # monkeypatched to record
     try:
         images = [
             mio.import_builtin_asset.takeo_ppm(),

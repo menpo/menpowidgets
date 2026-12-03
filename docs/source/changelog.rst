@@ -30,6 +30,8 @@ the number of groups instead of the number of labels of the first group. ``visua
 lists of patches and centres it is given (a list of one set of centres was repeated in place).
 ``visualize_expert_ensemble`` given a list of centres raised an ``UnboundLocalError`` (it read the list it was
 about to build).
+``AxesLimitsWidget`` takes an ``int`` limit as a percentage, as it does a ``float`` (it was taken as a range and
+failed). ``RendererOptionsWidget.tab_widget(i, cls)`` gives the options widget of a tab with its type.
 
 The package ships ``py.typed`` (`#50`_): mypy and other type checkers use its annotations in the code that
 uses it.

@@ -43,6 +43,9 @@ class MenpoWidget(Box):
         If ``None``, then nothing is added.
     """
 
+    # a trait added at runtime, of the type each subclass passes as `trait`
+    selected_values: Any
+
     def __init__(
         self,
         children: list[Any],

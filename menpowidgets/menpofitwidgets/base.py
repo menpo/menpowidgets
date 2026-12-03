@@ -20,6 +20,7 @@ import matplotlib.pyplot as plt
 
 from menpo.base import name_of_callable
 from menpo.image import MaskedImage
+from menpo.shape import LabelledPointUndirectedGraph
 from menpo.image.base import _convert_patches_list_to_single_array
 
 from menpofit.error import (
@@ -41,7 +42,13 @@ from ..options import (
     TextPrintWidget,
     Shape2DOptionsWidget,
 )
-from ..tools import LogoWidget, MenpoTab
+from ..tools import (
+    LogoWidget,
+    MenpoTab,
+    LegendOptionsWidget,
+    MarkerMatplotlibOptionsWidget,
+    LineMatplotlibOptionsWidget,
+)
 from ..base import style_colour
 from ..utils import (
     FigureOutput,
@@ -148,14 +155,15 @@ def visualize_aam(
         options.update(landmark_options_wid.selected_values["landmarks"])
 
         # Correct options based on the type of the shape
-        if instance.has_landmarks and hasattr(instance.landmarks[g], "labels"):
+        landmarks_group = instance.landmarks[g] if instance.has_landmarks else None
+        if isinstance(landmarks_group, LabelledPointUndirectedGraph):
             # If the shape is a LabelledPointUndirectedGraph ...
             # ...correct colours
             line_colour = []
             marker_face_colour = []
             marker_edge_colour = []
             for lbl in options["with_labels"]:
-                id = instance.landmarks[g].labels.index(lbl)
+                id = landmarks_group.labels.index(lbl)
                 line_colour.append(options["line_colour"][id])
                 marker_face_colour.append(options["marker_face_colour"][id])
                 marker_edge_colour.append(options["marker_edge_colour"][id])
@@ -822,14 +830,15 @@ def visualize_atm(
         options.update(landmark_options_wid.selected_values["landmarks"])
 
         # Correct options based on the type of the shape
-        if instance.has_landmarks and hasattr(instance.landmarks[g], "labels"):
+        landmarks_group = instance.landmarks[g] if instance.has_landmarks else None
+        if isinstance(landmarks_group, LabelledPointUndirectedGraph):
             # If the shape is a LabelledPointUndirectedGraph ...
             # ...correct colours
             line_colour = []
             marker_face_colour = []
             marker_edge_colour = []
             for lbl in options["with_labels"]:
-                id = instance.landmarks[g].labels.index(lbl)
+                id = landmarks_group.labels.index(lbl)
                 line_colour.append(options["line_colour"][id])
                 marker_face_colour.append(options["marker_face_colour"][id])
                 marker_edge_colour.append(options["marker_edge_colour"][id])
@@ -1956,7 +1965,6 @@ def plot_ced(
     wid = ipywidgets.HBox([logo, plot_wid, output])
     wid.box_style = main_style
     wid.layout.border = "2px solid " + style_colour(main_style)
-    plot_wid.container.border = "0px"
     final_box = ipywidgets.Box([wid])
     final_box.layout.display = "flex"
     ipydisplay.display(final_box)
@@ -2263,18 +2271,17 @@ def visualize_fitting_results(
         render_function=None,
     )
     # Set initial values
-    renderer_options_wid.options_widgets[3].render_legend_switch.set_widget_state(
-        True, allow_callback=False
-    )
-    renderer_options_wid.options_widgets[0].marker_face_colour_widget.set_colours(
+    legend_wid = renderer_options_wid.tab_widget(3, LegendOptionsWidget)
+    legend_wid.render_legend_switch.set_widget_state(True, allow_callback=False)
+    markers_wid = renderer_options_wid.tab_widget(0, MarkerMatplotlibOptionsWidget)
+    markers_wid.marker_face_colour_widget.set_colours(
         default_colours, allow_callback=False
     )
-    renderer_options_wid.options_widgets[0].marker_edge_colour_widget.set_colours(
+    markers_wid.marker_edge_colour_widget.set_colours(
         ["black"] * len(default_colours), allow_callback=False
     )
-    renderer_options_wid.options_widgets[1].line_colour_widget.set_colours(
-        default_colours, allow_callback=False
-    )
+    lines_wid = renderer_options_wid.tab_widget(1, LineMatplotlibOptionsWidget)
+    lines_wid.line_colour_widget.set_colours(default_colours, allow_callback=False)
     renderer_options_wid.add_render_function(render_function)
 
     # Create info and error options
