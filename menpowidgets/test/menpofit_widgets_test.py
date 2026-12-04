@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 pytest.importorskip("menpofit")
@@ -14,7 +16,7 @@ from menpofit import aam, atm, clm  # noqa: E402
 from menpowidgets.test.helpers import Errors, exercise, install_output_hook  # noqa: E402
 
 GROUP = "PTS"
-COMMON = dict(group=GROUP, scales=(1.0,), diagonal=50, verbose=False)
+COMMON: dict[str, Any] = dict(group=GROUP, scales=(1.0,), diagonal=50, verbose=False)
 
 
 @pytest.fixture
@@ -87,8 +89,10 @@ def test_visualize_clm_and_its_experts(training, shown, errors):
     check(lambda: mw.visualize_clm(model), shown, errors)
     shown.clear()
     ensemble = model.expert_ensembles[0]
+    centre = model.reference_shape
+    assert centre is not None  # set by the training
     check(
-        lambda: mw.visualize_expert_ensemble(ensemble, model.reference_shape),
+        lambda: mw.visualize_expert_ensemble(ensemble, centre),
         shown,
         errors,
     )
