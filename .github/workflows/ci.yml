@@ -29,11 +29,15 @@ jobs:
       # menpofit is installed so the visualisations of its models are tested too
       - run: uv sync --python ${{ matrix.python }} --group dev --extra menpofit
       - run: uv run pytest -q
-      # type checking on every version we test (the numpy and scipy stubs differ between them), without the
-      # menpofit extra, as before, and against menpo's types, which are on master until 0.13 is released
-      # (--no-config: the uv settings of a project can put the PyPI release back)
-      - run: uv sync --python ${{ matrix.python }} --group dev
-      - run: uv pip install --no-config --reinstall --no-deps "menpo @ git+https://github.com/menpo/menpo@master"
+      # type checking on every version we test (the numpy and scipy stubs differ between them), against menpo,
+      # menpofit and menpo3d as they are on master: they are released together, so a change in one that breaks
+      # the widgets fails here at once. --no-deps: their own dependencies are not what is checked
+      # (--no-config: the uv settings of a project can put the PyPI releases back)
+      - run: >-
+          uv pip install --no-config --reinstall --no-deps
+          "menpo @ git+https://github.com/menpo/menpo@master"
+          "menpofit @ git+https://github.com/menpo/menpofit@master"
+          "menpo3d @ git+https://github.com/menpo/menpo3d@master"
       - run: uv run --no-sync mypy
       # ty would otherwise take the version from requires-python (3.11) whatever this job runs
       - run: uv run --no-sync ty check --error-on-warning --python-version ${{ matrix.python }}
