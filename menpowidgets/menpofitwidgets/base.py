@@ -19,7 +19,7 @@ import IPython.display as ipydisplay
 import matplotlib.pyplot as plt
 
 from menpo.base import name_of_callable
-from menpo.image import MaskedImage
+from menpo.image import Image, MaskedImage
 from menpo.shape import LabelledPointUndirectedGraph
 from menpo.image.base import _convert_patches_list_to_single_array
 
@@ -27,6 +27,8 @@ from menpofit.error import (
     euclidean_bb_normalised_error,
     root_mean_square_bb_normalised_error,
 )
+from menpofit.clm.expert.ensemble import ConvolutionBasedExpertEnsemble
+from menpofit.result import NonParametricIterativeResult
 
 from ..checks import check_n_parameters
 from ..utils import n_components_in_use
@@ -61,13 +63,43 @@ from ..options import IterativeResultOptionsWidget
 
 if TYPE_CHECKING:
     from numpy.typing import NDArray
-    from menpo.image import Image
     from menpo.shape.pointcloud import PointCloud
     from menpofit.aam import HolisticAAM, PatchAAM
     from menpofit.atm import HolisticATM, PatchATM
     from menpofit.clm import CLM
     from menpofit.clm.expert import ExpertEnsemble
     from menpofit.result import Result
+
+
+# menpo's PCA models are not generic, so what they give is a Vectorizable, and the AAMs and ATMs give an image or,
+# for the patch-based ones, a (shape, patches) pair: the widgets know which, and these say so
+
+
+def _image(instance: object) -> Image:
+    # the means of the appearance models and the instances of the holistic models
+    assert isinstance(instance, Image)
+    return instance
+
+
+def _masked_image(instance: object) -> MaskedImage:
+    # the means of the holistic appearance models and the templates of the holistic ATMs
+    assert isinstance(instance, MaskedImage)
+    return instance
+
+
+def _shape_and_patches(
+    instance: Image | tuple[PointCloud, Image],
+) -> tuple[PointCloud, Image]:
+    # the instances of the patch-based models
+    assert isinstance(instance, tuple)
+    return instance
+
+
+def _iterative(result: Result) -> NonParametricIterativeResult:
+    # the iterations, costs and errors only exist for the iterative results (is_iterative), the only ones the
+    # widget offers them for
+    assert isinstance(result, NonParametricIterativeResult)
+    return result
 
 
 def visualize_aam(
@@ -136,10 +168,12 @@ def visualize_aam(
         # Compute weights and instance
         shape_weights = shape_model_parameters_wid.selected_values
         appearance_weights = appearance_model_parameters_wid.selected_values
-        instance = aam.instance(
-            scale_index=level,
-            shape_weights=shape_weights,
-            appearance_weights=appearance_weights,
+        instance = _image(
+            aam.instance(
+                scale_index=level,
+                shape_weights=shape_weights,
+                appearance_weights=appearance_weights,
+            )
         )
         image_is_masked = isinstance(instance, MaskedImage)
         g = landmark_options_wid.selected_values["landmarks"]["group"]
@@ -202,9 +236,8 @@ def visualize_aam(
         # features info
         lvl_app_mod = aam.appearance_models[level]
         lvl_shape_mod = aam.shape_models[level].model
-        aam_mean = lvl_app_mod.mean()
-        n_channels = aam_mean.n_channels
-        tmplt_inst = lvl_app_mod.mean()
+        tmplt_inst = _masked_image(lvl_app_mod.mean())
+        n_channels = tmplt_inst.n_channels
         feat = aam.holistic_features[level]
 
         # Feature string
@@ -214,7 +247,7 @@ def visualize_aam(
 
         # update info widgets
         text_per_line = [
-            "> Warp using {} transform".format(aam.transform.__name__),
+            "> Warp using {} transform".format(name_of_callable(aam.transform)),
             "> Level {}/{}".format(level + 1, aam.n_scales),
             "> {} landmark points".format(instance.landmarks[group].n_points),
             "> {} shape components ({:.2f}% of variance)".format(
@@ -312,12 +345,11 @@ def visualize_aam(
         interval=0.0,
         loop_enabled=True,
     )
-    groups_keys, labels_keys = extract_groups_labels_from_image(
-        aam.appearance_models[0].mean()
-    )
+    appearance_mean = _image(aam.appearance_models[0].mean())
+    groups_keys, labels_keys = extract_groups_labels_from_image(appearance_mean)
     image_options_wid = ImageOptionsWidget(
-        n_channels=aam.appearance_models[0].mean().n_channels,
-        image_is_masked=isinstance(aam.appearance_models[0].mean(), MaskedImage),
+        n_channels=appearance_mean.n_channels,
+        image_is_masked=isinstance(appearance_mean, MaskedImage),
         render_function=render_function,
     )
     landmark_options_wid = LandmarkOptionsWidget(
@@ -491,10 +523,12 @@ def visualize_patch_aam(
         # Compute weights and instance
         shape_weights = shape_model_parameters_wid.selected_values
         appearance_weights = appearance_model_parameters_wid.selected_values
-        shape_instance, appearance_instance = aam.instance(
-            scale_index=level,
-            shape_weights=shape_weights,
-            appearance_weights=appearance_weights,
+        shape_instance, appearance_instance = _shape_and_patches(
+            aam.instance(
+                scale_index=level,
+                shape_weights=shape_weights,
+                appearance_weights=appearance_weights,
+            )
         )
 
         # Render instance with selected options
@@ -533,7 +567,7 @@ def visualize_patch_aam(
     def update_info(aam: PatchAAM, appearance_instance: Image, level: int) -> None:
         lvl_app_mod = aam.appearance_models[level]
         lvl_shape_mod = aam.shape_models[level].model
-        n_channels = lvl_app_mod.mean().pixels.shape[2]
+        n_channels = _image(lvl_app_mod.mean()).pixels.shape[2]
         feat = aam.holistic_features[level]
 
         # Feature string
@@ -652,13 +686,14 @@ def visualize_patch_aam(
     shape_options_wid = Shape2DOptionsWidget(labels=None, render_function=None)
     shape_options_wid.line_options_wid.render_lines_switch.button_wid.value = False
     shape_options_wid.add_render_function(render_function)
+    mean_patches = _image(aam.appearance_models[0].mean()).pixels
     patch_options_wid = PatchOptionsWidget(
-        n_patches=aam.appearance_models[0].mean().pixels.shape[0],
-        n_offsets=aam.appearance_models[0].mean().pixels.shape[1],
+        n_patches=mean_patches.shape[0],
+        n_offsets=mean_patches.shape[1],
         render_function=render_function,
     )
     image_options_wid = ImageOptionsWidget(
-        n_channels=aam.appearance_models[0].mean().pixels.shape[2],
+        n_channels=mean_patches.shape[2],
         image_is_masked=False,
         render_function=None,
     )
@@ -815,7 +850,7 @@ def visualize_atm(
 
         # Compute weights and instance
         shape_weights = shape_model_parameters_wid.selected_values
-        instance = atm.instance(scale_index=level, shape_weights=shape_weights)
+        instance = _image(atm.instance(scale_index=level, shape_weights=shape_weights))
         image_is_masked = isinstance(instance, MaskedImage)
         g = landmark_options_wid.selected_values["landmarks"]["group"]
 
@@ -875,7 +910,7 @@ def visualize_atm(
         atm: HolisticATM, instance: Image, level: int, group: str | None
     ) -> None:
         lvl_shape_mod = atm.shape_models[level].model
-        tmplt_inst = atm.warped_templates[level]
+        tmplt_inst = _masked_image(atm.warped_templates[level])
         n_channels = tmplt_inst.n_channels
         feat = atm.holistic_features[level]
 
@@ -886,7 +921,7 @@ def visualize_atm(
 
         # update info widgets
         text_per_line = [
-            "> Warp using {} transform".format(atm.transform.__name__),
+            "> Warp using {} transform".format(name_of_callable(atm.transform)),
             "> Level {}/{}".format(level + 1, atm.n_scales),
             "> {} landmark points".format(instance.landmarks[group].n_points),
             "> {} shape components ({:.2f}% of variance)".format(
@@ -1095,8 +1130,8 @@ def visualize_patch_atm(
 
         # Compute weights and instance
         shape_weights = shape_model_parameters_wid.selected_values
-        shape_instance, template = atm.instance(
-            scale_index=level, shape_weights=shape_weights
+        shape_instance, template = _shape_and_patches(
+            atm.instance(scale_index=level, shape_weights=shape_weights)
         )
 
         # Create options dictionary
@@ -1150,7 +1185,7 @@ def visualize_patch_atm(
 
         # update info widgets
         text_per_line = [
-            "> Warp using {} transform".format(atm.transform.__name__),
+            "> Warp using {} transform".format(name_of_callable(atm.transform)),
             "> Level {}/{}".format(level + 1, atm.n_scales),
             "> {} landmark points".format(instance.pixels.shape[0]),
             "> {} shape components ({:.2f}% of variance)".format(
@@ -1604,7 +1639,9 @@ def visualize_expert_ensemble(
     Parameters
     ----------
     expert_ensemble : `list` of `menpofit.clm.expert.ExpertEnsemble` or subclass
-        The multi-scale ensemble of experts to be visualized.
+        The multi-scale ensemble of experts to be visualized. They must be
+        convolution-based (the default experts of a CLM are), as the widget
+        shows their filters.
     centers : `list` of `menpo.shape.PointCloud` or subclass
         The centers to set the patches around. If the `list` has only one
         `menpo.shape.PointCloud` then this will be used for all expert ensemble
@@ -1614,11 +1651,19 @@ def visualize_expert_ensemble(
         The size of the plotted figures.
     """
     # Make sure that expert_ensemble is a list even with one member
-    expert_ensembles: Sequence[ExpertEnsemble] = (
+    given: Sequence[ExpertEnsemble] = (
         [expert_ensemble]
         if not isinstance(expert_ensemble, Sequence)
         else expert_ensemble
     )
+    expert_ensembles: list[ConvolutionBasedExpertEnsemble] = []
+    for ensemble in given:
+        if not isinstance(ensemble, ConvolutionBasedExpertEnsemble):
+            raise TypeError(
+                "visualize_expert_ensemble shows the filters of convolution-based "
+                "expert ensembles, not of a {}".format(type(ensemble).__name__)
+            )
+        expert_ensembles.append(ensemble)
 
     # Get the number of levels (i.e. number of expert ensembles)
     n_levels = len(expert_ensembles)
@@ -1687,7 +1732,9 @@ def visualize_expert_ensemble(
 
     # Define function that updates the info text
     def update_info(
-        expert_ensembles: Sequence[ExpertEnsemble], patches: NDArray[Any], level: int
+        expert_ensembles: Sequence[ConvolutionBasedExpertEnsemble],
+        patches: NDArray[Any],
+        level: int,
     ) -> None:
         # update info widgets
         text_per_line = [
@@ -2028,7 +2075,7 @@ def visualize_fitting_results(
             renderer_options_wid.selected_values["zoom_one"] * 10,
             renderer_options_wid.selected_values["zoom_one"] * 3,
         )
-        save_figure_wid.renderer = results[i].plot_errors(
+        save_figure_wid.renderer = _iterative(results[i]).plot_errors(
             figure_id=save_figure_wid.renderer.figure_id,
             new_figure=False,
             figure_size=new_figure_size,
@@ -2045,7 +2092,7 @@ def visualize_fitting_results(
             renderer_options_wid.selected_values["zoom_one"] * 10,
             renderer_options_wid.selected_values["zoom_one"] * 3,
         )
-        save_figure_wid.renderer = results[i].plot_displacements(
+        save_figure_wid.renderer = _iterative(results[i]).plot_displacements(
             figure_id=save_figure_wid.renderer.figure_id,
             new_figure=False,
             figure_size=new_figure_size,
@@ -2063,7 +2110,7 @@ def visualize_fitting_results(
             renderer_options_wid.selected_values["zoom_one"] * 10,
             renderer_options_wid.selected_values["zoom_one"] * 3,
         )
-        save_figure_wid.renderer = results[im].plot_costs(
+        save_figure_wid.renderer = _iterative(results[im]).plot_costs(
             figure_id=save_figure_wid.renderer.figure_id,
             new_figure=False,
             figure_size=new_figure_size,
@@ -2167,7 +2214,7 @@ def visualize_fitting_results(
                 ]
 
             # render
-            save_figure_wid.renderer = results[i].view_iterations(
+            save_figure_wid.renderer = _iterative(results[i]).view_iterations(
                 figure_id=save_figure_wid.renderer.figure_id,
                 new_figure=False,
                 render_markers=tmp1["render_markers"],
@@ -2234,7 +2281,7 @@ def visualize_fitting_results(
         # Landmarks, scales, iterations
         text_per_line.append(" > {} landmark points.".format(fr.final_shape.n_points))
         if fr.is_iterative:
-            text_per_line.append(" > {} iterations.".format(fr.n_iters))
+            text_per_line.append(" > {} iterations.".format(_iterative(fr).n_iters))
         else:
             text_per_line.append(" > No iterations.")
         if hasattr(fr, "n_scales"):
@@ -2322,21 +2369,23 @@ def visualize_fitting_results(
                 labels = None
             else:
                 # The mode is 'Static'
-                n_digits = len(str(len(results[i].shapes)))
+                n_shapes = len(_iterative(results[i]).shapes)
+                n_digits = len(str(n_shapes))
                 labels = []
-                for j in list(range(len(results[i].shapes))):
+                for j in range(n_shapes):
                     if j == 0 and results[i].initial_shape is not None:
                         labels.append("Initial")
-                    elif j == len(results[i].shapes) - 1:
+                    elif j == n_shapes - 1:
                         labels.append("Final")
                     else:
                         labels.append("iteration {:0{}d}".format(j, n_digits))
         renderer_options_wid.set_widget_state(labels=labels, allow_callback=False)
 
     n_shapes = None
+    has_costs = False
     if results[0].is_iterative:
-        n_shapes = len(results[0].shapes)
-    has_costs = results[0].is_iterative and results[0].costs is not None
+        n_shapes = len(_iterative(results[0]).shapes)
+        has_costs = _iterative(results[0]).costs is not None
     fitting_result_wid = IterativeResultOptionsWidget(
         has_gt_shape=results[0].gt_shape is not None,
         has_initial_shape=results[0].initial_shape is not None,

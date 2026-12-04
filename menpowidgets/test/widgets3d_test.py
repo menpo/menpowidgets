@@ -77,6 +77,7 @@ def test_visualize_shape_model_3d(shown, errors):
 def test_visualize_morphable_model(shown, errors):
     from scipy.spatial import Delaunay
     from menpo.shape import PointUndirectedGraph, TriMesh
+    from menpo.feature import no_op
     from menpo.model import PCAVectorModel
     from menpo3d.morphablemodel import ColouredMorphableModel
 
@@ -92,7 +93,7 @@ def test_visualize_morphable_model(shown, errors):
     landmarks = PointUndirectedGraph.init_from_edges(
         base[:6], np.array([[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]])
     )
-    model = ColouredMorphableModel(shape_model, texture_model, landmarks, None, 100)
+    model = ColouredMorphableModel(shape_model, texture_model, landmarks, no_op, 100)
     check(
         lambda: mw.visualize_morphable_model(
             model, n_shape_parameters=3, n_texture_parameters=3
