@@ -65,26 +65,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 T = TypeVar("T")
-
-
-def _shape_mean(model: PCAModel) -> PointCloud:
-    r"""The mean of a shape model (``PCAModel.mean`` is typed as a vectorizable)."""
-    return cast("PointCloud", model.mean())
-
-
-def _shape_instance(model: PCAModel, weights: Any) -> PointCloud:
-    r"""An instance of a shape model (``PCAModel.instance`` is typed as a vectorizable)."""
-    return cast("PointCloud", model.instance(weights))
-
-
-def _image_mean(model: PCAModel) -> Image:
-    r"""The mean of an appearance model (``PCAModel.mean`` is typed as a vectorizable)."""
-    return cast("Image", model.mean())
-
-
-def _image_instance(model: PCAModel, weights: Any) -> Image:
-    r"""An instance of an appearance model (``PCAModel.instance`` is typed as a vectorizable)."""
-    return cast("Image", model.instance(weights))
+#: The instances of the shape models the widgets show, and of the appearance models
+ShapeT = TypeVar("ShapeT", bound="PointCloud")
+ImageT = TypeVar("ImageT", bound="Image")
 
 
 def style_colour(style: str) -> str:
@@ -1834,7 +1817,7 @@ def save_3d_figure(renderer: Any) -> None:  # menpo3d.visualize.Renderer3d
 
 
 def visualize_shape_model_2d(
-    shape_model: PCAModel | Sequence[PCAModel],
+    shape_model: PCAModel[ShapeT] | Sequence[PCAModel[ShapeT]],
     n_parameters: int | Sequence[int | None] | None = 5,
     mode: str = "multiple",
     parameters_bounds: tuple[float, float] = (-3.0, 3.0),
@@ -1867,7 +1850,7 @@ def visualize_shape_model_2d(
     from menpo.visualize.viewmatplotlib import _set_axes_options, _parse_axes_limits
 
     # Make sure that shape_models is a list even with one member
-    shape_models: Sequence[PCAModel] = (
+    shape_models: Sequence[PCAModel[ShapeT]] = (
         [shape_model] if isinstance(shape_model, PCAModel) else shape_model
     )
 
@@ -1898,7 +1881,7 @@ def visualize_shape_model_2d(
         weights = parameters * shape_models[level].eigenvalues[: len(parameters)] ** 0.5
 
         # Get the mean
-        mean = _shape_mean(shape_models[level])
+        mean = shape_models[level].mean()
 
         # Create options dictionary
         options: dict[str, Any] = {}
@@ -1944,7 +1927,7 @@ def visualize_shape_model_2d(
         if mode_wid.value == 1:
             # Deformation mode
             # Compute instance
-            instance = _shape_instance(shape_models[level], weights)
+            instance = shape_models[level].instance(weights)
 
             # Render mean shape
             if mean_wid.selected_values:
@@ -1978,8 +1961,8 @@ def visualize_shape_model_2d(
         else:
             # Vectors mode
             # Compute instance
-            instance_lower = _shape_instance(shape_models[level], [-p for p in weights])
-            instance_upper = _shape_instance(shape_models[level], weights)
+            instance_lower = shape_models[level].instance([-p for p in weights])
+            instance_upper = shape_models[level].instance(weights)
 
             # Render mean shape
             save_figure_wid.renderer = mean.view(
@@ -2065,7 +2048,7 @@ def visualize_shape_model_2d(
                 instance_range[0], instance_range[1]
             ),
             "> {} landmark points, {} features".format(
-                _shape_mean(shape_models[level]).n_points,
+                shape_models[level].mean().n_points,
                 shape_models[level].n_features,
             ),
         ]
@@ -2135,7 +2118,7 @@ def visualize_shape_model_2d(
         continuous_update=True,
     )
     labels = None
-    mean = _shape_mean(shape_models[0])
+    mean = shape_models[0].mean()
     if isinstance(mean, LabelledPointUndirectedGraph):
         labels = mean.labels
     shape_options_wid = Shape2DOptionsWidget(
@@ -2215,7 +2198,7 @@ def visualize_shape_model_2d(
 
 
 def visualize_shape_model_3d(
-    shape_model: PCAModel | Sequence[PCAModel],
+    shape_model: PCAModel[ShapeT] | Sequence[PCAModel[ShapeT]],
     n_parameters: int | Sequence[int | None] | None = 5,
     mode: str = "multiple",
     parameters_bounds: tuple[float, float] = (-15.0, 15.0),
@@ -2243,7 +2226,7 @@ def visualize_shape_model_3d(
         The minimum and maximum bounds, in std units, for the sliders.
     """
     # Make sure that shape_model is a list even with one member
-    shape_models: Sequence[PCAModel] = (
+    shape_models: Sequence[PCAModel[ShapeT]] = (
         [shape_model] if isinstance(shape_model, PCAModel) else shape_model
     )
 
@@ -2279,7 +2262,7 @@ def visualize_shape_model_3d(
         weights = parameters * shape_models[level].eigenvalues[: len(parameters)] ** 0.5
 
         # Compute instance
-        instance = _shape_instance(shape_models[level], weights)
+        instance = shape_models[level].instance(weights)
 
         # Create options dictionary
         options: dict[str, Any] = {}
@@ -2334,7 +2317,7 @@ def visualize_shape_model_3d(
             "> Instance range: {:.1f} x {:.1f}".format(
                 instance_range[0], instance_range[1]
             ),
-            "> {} points".format(_shape_mean(shape_models[level]).n_points),
+            "> {} points".format(shape_models[level].mean().n_points),
         ]
         info_wid.set_widget_state(text_per_line=text_per_line)
 
@@ -2371,7 +2354,7 @@ def visualize_shape_model_3d(
         )
     else:
         labels = None
-        mean = _shape_mean(shape_models[0])
+        mean = shape_models[0].mean()
         if isinstance(mean, LabelledPointUndirectedGraph):
             labels = mean.labels
         shape_options_wid = Shape3DOptionsWidget(
@@ -2454,7 +2437,7 @@ def visualize_shape_model_3d(
 
 
 def visualize_appearance_model(
-    appearance_model: PCAModel | Sequence[PCAModel],
+    appearance_model: PCAModel[ImageT] | Sequence[PCAModel[ImageT]],
     n_parameters: int | Sequence[int | None] | None = 5,
     mode: str = "multiple",
     parameters_bounds: tuple[float, float] = (-3.0, 3.0),
@@ -2485,7 +2468,7 @@ def visualize_appearance_model(
         The size of the plotted figures.
     """
     # Make sure that appearance_model is a list even with one member
-    appearance_models: Sequence[PCAModel] = (
+    appearance_models: Sequence[PCAModel[ImageT]] = (
         [appearance_model]
         if isinstance(appearance_model, PCAModel)
         else appearance_model
@@ -2516,7 +2499,7 @@ def visualize_appearance_model(
         weights = (
             parameters * appearance_models[level].eigenvalues[: len(parameters)] ** 0.5
         )
-        instance = _image_instance(appearance_models[level], weights)
+        instance = appearance_models[level].instance(weights)
         image_is_masked = isinstance(instance, MaskedImage)
         g = landmark_options_wid.selected_values["landmarks"]["group"]
 
@@ -2631,11 +2614,11 @@ def visualize_appearance_model(
         continuous_update=False,
     )
     groups_keys, labels_keys = extract_groups_labels_from_image(
-        _image_mean(appearance_models[0])
+        appearance_models[0].mean()
     )
     image_options_wid = ImageOptionsWidget(
-        n_channels=_image_mean(appearance_models[0]).n_channels,
-        image_is_masked=isinstance(_image_mean(appearance_models[0]), MaskedImage),
+        n_channels=appearance_models[0].mean().n_channels,
+        image_is_masked=isinstance(appearance_models[0].mean(), MaskedImage),
         render_function=render_function,
     )
     landmark_options_wid = LandmarkOptionsWidget(
@@ -2669,7 +2652,7 @@ def visualize_appearance_model(
 
             # Update landmarks options
             g_keys, l_keys = extract_groups_labels_from_image(
-                _image_mean(appearance_models[value])
+                appearance_models[value].mean()
             )
             landmark_options_wid.set_widget_state(
                 group_keys=g_keys, labels_keys=l_keys, allow_callback=False
@@ -2677,9 +2660,9 @@ def visualize_appearance_model(
 
             # Update channels options
             image_options_wid.set_widget_state(
-                n_channels=_image_mean(appearance_models[value]).n_channels,
+                n_channels=appearance_models[value].mean().n_channels,
                 image_is_masked=isinstance(
-                    _image_mean(appearance_models[value]), MaskedImage
+                    appearance_models[value].mean(), MaskedImage
                 ),
                 allow_callback=True,
             )
@@ -2736,7 +2719,7 @@ def visualize_appearance_model(
 
 
 def visualize_patch_appearance_model(
-    appearance_model: PCAModel | Sequence[PCAModel],
+    appearance_model: PCAModel[ImageT] | Sequence[PCAModel[ImageT]],
     centers: PointCloud | list[PointCloud],
     n_parameters: int | Sequence[int | None] | None = 5,
     mode: str = "multiple",
@@ -2773,7 +2756,7 @@ def visualize_patch_appearance_model(
         The size of the plotted figures.
     """
     # Make sure that appearance_model is a list even with one member
-    appearance_models: Sequence[PCAModel] = (
+    appearance_models: Sequence[PCAModel[ImageT]] = (
         [appearance_model]
         if isinstance(appearance_model, PCAModel)
         else appearance_model
@@ -2813,7 +2796,7 @@ def visualize_patch_appearance_model(
         weights = (
             parameters * appearance_models[level].eigenvalues[: len(parameters)] ** 0.5
         )
-        instance = _image_instance(appearance_models[level], weights)
+        instance = appearance_models[level].instance(weights)
 
         # Create options dictionary
         options: dict[str, Any] = {}
@@ -2914,13 +2897,13 @@ def visualize_patch_appearance_model(
     shape_options_wid.line_options_wid.render_lines_switch.button_wid.value = False
     shape_options_wid.add_render_function(render_function)
     patch_options_wid = PatchOptionsWidget(
-        n_patches=_image_mean(appearance_models[0]).pixels.shape[0],
-        n_offsets=_image_mean(appearance_models[0]).pixels.shape[1],
+        n_patches=appearance_models[0].mean().pixels.shape[0],
+        n_offsets=appearance_models[0].mean().pixels.shape[1],
         render_function=render_function,
     )
     image_options_wid = ImageOptionsWidget(
-        n_channels=_image_mean(appearance_models[0]).pixels.shape[2],
-        image_is_masked=isinstance(_image_mean(appearance_models[0]), MaskedImage),
+        n_channels=appearance_models[0].mean().pixels.shape[2],
+        image_is_masked=isinstance(appearance_models[0].mean(), MaskedImage),
         render_function=None,
     )
     image_options_wid.interpolation_checkbox.button_wid.value = False
@@ -2950,16 +2933,16 @@ def visualize_patch_appearance_model(
 
             # Update patch options
             patch_options_wid.set_widget_state(
-                n_patches=_image_mean(appearance_models[value]).pixels.shape[0],
-                n_offsets=_image_mean(appearance_models[value]).pixels.shape[1],
+                n_patches=appearance_models[value].mean().pixels.shape[0],
+                n_offsets=appearance_models[value].mean().pixels.shape[1],
                 allow_callback=False,
             )
 
             # Update channels options
             image_options_wid.set_widget_state(
-                n_channels=_image_mean(appearance_models[value]).pixels.shape[2],
+                n_channels=appearance_models[value].mean().pixels.shape[2],
                 image_is_masked=isinstance(
-                    _image_mean(appearance_models[value]), MaskedImage
+                    appearance_models[value].mean(), MaskedImage
                 ),
                 allow_callback=True,
             )

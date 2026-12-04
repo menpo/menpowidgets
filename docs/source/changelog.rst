@@ -36,8 +36,13 @@ failed). ``RendererOptionsWidget.tab_widget(i, cls)`` gives the options widget o
 The package ships ``py.typed`` (`#50`_): mypy and other type checkers use its annotations in the code that
 uses it.
 
+The model widgets are typed by the instances of the models (`#54`_), as menpo 0.13's PCA models are:
+``visualize_shape_model_2d`` and ``_3d`` take a ``PCAModel`` of any kind of ``PointCloud`` (a ``PCAModel[TriMesh]``
+too), ``visualize_appearance_model`` and ``visualize_patch_appearance_model`` one of any kind of ``Image``.
+
 Github Pull Requests
 ....................
+- `#54`_ Type the model widgets by the instances of the models (@patricksnape)
 - `#50`_ Ship ``py.typed``, so that type checkers use the annotations (@patricksnape)
 - `#49`_ Annotate every function and check the types in CI (@patricksnape)
 - `#46`_ Read the number of components a model uses, not n_active_components (@patricksnape)
@@ -45,6 +50,7 @@ Github Pull Requests
 .. _#46: https://github.com/menpo/menpowidgets/pull/46
 .. _#49: https://github.com/menpo/menpowidgets/pull/49
 .. _#50: https://github.com/menpo/menpowidgets/pull/50
+.. _#54: https://github.com/menpo/menpowidgets/pull/54
 
 0.6.0 (2026/11/21)
 ------------------
