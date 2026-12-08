@@ -1623,11 +1623,11 @@ class RendererOptionsWidget(MenpoWidget):
             Value                      Returned object
             ========================== =======================================
             ``'lines_matplotlib'``     :map:`LineMatplotlibOptionsWidget`
-            ``'lines_3d'``         :map:`Line3dOptionsWidget`
+            ``'lines_3d'``             :map:`Line3dOptionsWidget`
             ``'markers_matplotlib'``   :map:`MarkerMatplotlibOptionsWidget`
-            ``'markers_3d'``       :map:`Marker3dOptionsWidget`
+            ``'markers_3d'``           :map:`Marker3dOptionsWidget`
             ``'numbering_matplotlib'`` :map:`NumberingMatplotlibOptionsWidget`
-            ``'numbering_3d'``     :map:`Numbering3dOptionsWidget`
+            ``'numbering_3d'``         :map:`Numbering3dOptionsWidget`
             ``'zoom_one'``             :map:`ZoomOneScaleWidget`
             ``'zoom_two'``             :map:`ZoomTwoScalesWidget`
             ``'legend'``               :map:`LegendOptionsWidget`

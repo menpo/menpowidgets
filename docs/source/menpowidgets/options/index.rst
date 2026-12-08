@@ -19,7 +19,10 @@ and :ref:`api-menpofitwidgets-base-index`.
     PlotMatplotlibOptionsWidget
     RendererOptionsWidget
     SaveMatplotlibFigureOptionsWidget
+    Save3dFigureOptionsWidget
     Shape2DOptionsWidget
+    Shape3DOptionsWidget
+    Mesh3DOptionsWidget
     TextPrintWidget
     ResultOptionsWidget
     IterativeResultOptionsWidget
