@@ -16,7 +16,7 @@ menpo has them, ``n_components`` once they are gone (for menpofit's PDMs, that o
 ``.model``). The info text says "components in use" instead of "active components".
 This release works with menpo 0.12.1 and with menpo 0.13 (`#46`_).
 
-**Python 3.11 or newer** (it was 3.10), as for menpo 0.13. CI tests Python 3.11 and 3.15, and runs ``mypy`` and ``ty`` (a second type checker) on each of them.
+**Python 3.11 or newer** (it was 3.10), as for menpo 0.13 (`#52`_). CI tests Python 3.11 and 3.15, and runs ``mypy`` and ``ty`` (a second type checker) on each of them, against the types of menpo, menpofit and menpo3d master (`#53`_, `#55`_).
 
 **Type annotations** (`#49`_). Every function of menpowidgets is annotated (92% of the parameters and 99% of the
 return types; the rest are ``*args`` and ``**kwargs`` that pass through, and ipywidgets objects, which have no types) and
@@ -24,7 +24,7 @@ return types; the rest are ``*args`` and ``**kwargs`` that pass through, and ipy
 of ints (it used to change the list it was given, and to leave a ``None`` in the type), and ``visualize_patch_appearance_model``
 and ``visualize_expert_ensemble`` no longer change the list of centres they are given.
 
-**Fixed.** The border of the ``plot_graph`` and webcam widgets was written ``2px solid#A52A2A`` (no space), which
+**Fixed** (`#51`_). The border of the ``plot_graph`` and webcam widgets was written ``2px solid#A52A2A`` (no space), which
 browsers ignore, so no border was drawn. ``LandmarkOptionsWidget`` took the default line and marker colours from
 the number of groups instead of the number of labels of the first group. ``visualize_patches`` no longer changes the
 lists of patches and centres it is given (a list of one set of centres was repeated in place).
@@ -40,17 +40,37 @@ The model widgets are typed by the instances of the models (`#54`_), as menpo 0.
 ``visualize_shape_model_2d`` and ``_3d`` take a ``PCAModel`` of any kind of ``PointCloud`` (a ``PCAModel[TriMesh]``
 too), ``visualize_appearance_model`` and ``visualize_patch_appearance_model`` one of any kind of ``Image``.
 
+**Documentation.** The links go to the Menpo website's new address, https://menpo.github.io (`#47`_):
+``menpo.org`` no longer serves it. The API documentation builds without a warning, and CI fails on any (`#57`_):
+``RendererOptionsWidget``'s table of option tabs renders as a table, and ``Shape3DOptionsWidget``,
+``Mesh3DOptionsWidget`` and ``Save3dFigureOptionsWidget`` have API pages. Module-level imports are at the top of
+each file, which ``ruff`` checks (`#56`_).
+
 Github Pull Requests
 ....................
+- `#57`_ The docs build without a warning, and CI fails on any (@patricksnape)
+- `#56`_ Module-level imports go at the top of the file (ruff E402) (@patricksnape)
+- `#55`_ mypy reads menpo's own types (@patricksnape)
 - `#54`_ Type the model widgets by the instances of the models (@patricksnape)
+- `#53`_ Check the types against menpo, menpofit and menpo3d master (@patricksnape)
+- `#52`_ Require Python 3.11; check types with ty and on every tested Python (@patricksnape)
+- `#51`_ Fix widget borders, landmark default colours and visualize_patches mutation (@patricksnape)
 - `#50`_ Ship ``py.typed``, so that type checkers use the annotations (@patricksnape)
 - `#49`_ Annotate every function and check the types in CI (@patricksnape)
+- `#47`_ Point the links at menpo.github.io (@patricksnape)
 - `#46`_ Read the number of components a model uses, not n_active_components (@patricksnape)
 
 .. _#46: https://github.com/menpo/menpowidgets/pull/46
+.. _#47: https://github.com/menpo/menpowidgets/pull/47
 .. _#49: https://github.com/menpo/menpowidgets/pull/49
 .. _#50: https://github.com/menpo/menpowidgets/pull/50
+.. _#51: https://github.com/menpo/menpowidgets/pull/51
+.. _#52: https://github.com/menpo/menpowidgets/pull/52
+.. _#53: https://github.com/menpo/menpowidgets/pull/53
 .. _#54: https://github.com/menpo/menpowidgets/pull/54
+.. _#55: https://github.com/menpo/menpowidgets/pull/55
+.. _#56: https://github.com/menpo/menpowidgets/pull/56
+.. _#57: https://github.com/menpo/menpowidgets/pull/57
 
 0.6.0 (2026/11/21)
 ------------------
