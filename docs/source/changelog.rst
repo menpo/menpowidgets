@@ -5,8 +5,21 @@ Changelog
 
 For releases before 0.5.0 see the `GitHub releases <https://github.com/menpo/menpowidgets/releases>`_.
 
-0.6.1 (unreleased)
+0.6.1 (2026/12/10)
 ------------------
+
+**Upgrading from 0.6.0.** What can break your code, in one line each; the details
+follow.
+
+- **Python 3.11 or newer** (it was 3.10) (`#52`_).
+- This release works with menpo 0.12.1 and 0.13, and is the first that works with
+  menpo 0.13, menpofit 0.9 and menpo3d 0.11 (`#46`_).
+- ``check_n_parameters`` returns a new list (it changed the one it was given), and
+  ``visualize_patches``, ``visualize_patch_appearance_model`` and
+  ``visualize_expert_ensemble`` no longer change the lists they are given
+  (`#49`_, `#51`_).
+- The model widgets say "components in use" where they said "active components"
+  (`#46`_).
 
 menpo 0.13 removes ``n_active_components`` from its PCA models (to use fewer
 components a model is trimmed, ``trim_components(n)``). The widgets read it in 17 places,
@@ -16,7 +29,7 @@ menpo has them, ``n_components`` once they are gone (for menpofit's PDMs, that o
 ``.model``). The info text says "components in use" instead of "active components".
 This release works with menpo 0.12.1 and with menpo 0.13 (`#46`_).
 
-**Python 3.11 or newer** (it was 3.10), as for menpo 0.13 (`#52`_). CI tests Python 3.11 and 3.15, and runs ``mypy`` and ``ty`` (a second type checker) on each of them, against the types of menpo, menpofit and menpo3d master (`#53`_, `#55`_).
+**Python 3.11 or newer**, as for menpo 0.13 (`#52`_). CI tests Python 3.11 and 3.15, and runs ``mypy`` and ``ty`` (a second type checker) on each of them, against the types of menpo, menpofit and menpo3d master (`#53`_, `#55`_).
 
 **Type annotations** (`#49`_). Every function of menpowidgets is annotated (92% of the parameters and 99% of the
 return types; the rest are ``*args`` and ``**kwargs`` that pass through, and ipywidgets objects, which have no types) and
